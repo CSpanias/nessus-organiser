@@ -1,7 +1,14 @@
 import unittest
 
+from nessus_organiser.content.loader import (
+    load_closure_content,
+    load_patch_management_content,
+    load_ssh_content,
+    load_tls_content,
+)
 from nessus_organiser.models.finding import Finding
 from nessus_organiser.reporting.markdown import (
+    _REFERENCE_LABELS,
     _reflow_markdown,
     build_report_sections,
     format_markdown,
@@ -9,6 +16,25 @@ from nessus_organiser.reporting.markdown import (
 
 
 class MarkdownReportTests(unittest.TestCase):
+    def test_all_bundled_references_have_curated_titles(self) -> None:
+        def references(content):
+            if isinstance(content, dict):
+                for key, value in content.items():
+                    if key == "references":
+                        yield from value
+                    else:
+                        yield from references(value)
+            elif isinstance(content, list):
+                for value in content:
+                    yield from references(value)
+
+        for loader in (
+            load_tls_content, load_patch_management_content, load_ssh_content,
+            load_closure_content,
+        ):
+            with self.subTest(content=loader.__name__):
+                self.assertEqual(set(references(loader())) - _REFERENCE_LABELS.keys(), set())
+
     def test_references_use_publisher_and_title_labels(self) -> None:
         examples = {
             "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html":
@@ -25,6 +51,26 @@ class MarkdownReportTests(unittest.TestCase):
                 "EITCA - What is speculative execution, and how does it contribute to the vulnerability of modern processors to timing attacks like Spectre?",
             "https://nvd.nist.gov/vuln/detail/cve-2022-0001":
                 "NIST - CVE-2022-0001",
+            "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html":
+                "Apache - Module mod_ssl",
+            "https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices":
+                "Microsoft - TLS/SSL best practices",
+            "https://nginx.org/en/docs/http/ngx_http_ssl_module.html":
+                "NGINX - Module ngx_http_ssl_module",
+            "https://oneuptime.com/blog/post/2026-03-20-disable-weak-tls-cipher-suites/view#step-4-ciphers-to-explicitly-disable":
+                "OneUptime - How to Disable Weak TLS Cipher Suites on a Web Server",
+            "https://techcommunity.microsoft.com/blog/iis-support-blog/how-to-disable-ssl-2-0-or-ssl-3-0-from-iis-server/287812":
+                "Microsoft - How to disable SSL 2.0 or SSL 3.0 from IIS Server",
+            "https://www.gov.uk/government/publications/email-security-standards/transport-layer-security-tls":
+                "UK Government - Using Transport Layer Security (TLS) in your organisation",
+            "https://www.nartac.com/Products/IISCrypto":
+                "Nartac - IIS Crypto",
+            "https://datatracker.ietf.org/doc/html/rfc9142":
+                "IETF - RFC 9142: Key Exchange (KEX) Method Updates and Recommendations for Secure Shell (SSH)",
+            "https://csrc.nist.gov/pubs/sp/800/40/r4/final":
+                "NIST - Guide to Enterprise Patch Management Planning: Preventive Maintenance for Technology",
+            "https://www.cisa.gov/news-events/news/understanding-patches-and-software-updates":
+                "CISA - Understanding Patches and Software Updates",
         }
         finding = Finding(
             id="REF", title="References", category="test", severity="Low",
@@ -43,14 +89,13 @@ class MarkdownReportTests(unittest.TestCase):
             id="REF", title="Reference", category="test", severity="Low",
             instances=1, hosts=1, services=1,
             references=[
-                "https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices",
+                "https://example.com/security/ssh-guide",
             ],
         )
 
         self.assertEqual(
             build_report_sections([finding], "Report").references,
-            "- [Microsoft - SSLStream Best Practices]"
-            "(https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices)",
+            "- [Example - SSH Guide](https://example.com/security/ssh-guide)",
         )
 
     def test_summary_explains_host_plugin_deduplication(self) -> None:

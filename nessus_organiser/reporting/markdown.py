@@ -15,6 +15,68 @@ _LIST_ITEM_PATTERN = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _HEADING_PATTERN = re.compile(r"^#{1,6}\s+")
 _CODE_FENCE_PATTERN = re.compile(r"^\s*(`{3}|~{3})")
 _REFERENCE_LABELS = {
+    "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html":
+        "Apache - Module mod_ssl",
+    "https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices":
+        "Microsoft - TLS/SSL best practices",
+    "https://nginx.org/en/docs/http/ngx_http_ssl_module.html":
+        "NGINX - Module ngx_http_ssl_module",
+    "https://oneuptime.com/blog/post/2026-03-20-disable-weak-tls-cipher-suites/view#step-4-ciphers-to-explicitly-disable":
+        "OneUptime - How to Disable Weak TLS Cipher Suites on a Web Server",
+    "https://techcommunity.microsoft.com/blog/iis-support-blog/how-to-disable-ssl-2-0-or-ssl-3-0-from-iis-server/287812":
+        "Microsoft - How to disable SSL 2.0 or SSL 3.0 from IIS Server",
+    "https://www.gov.uk/government/publications/email-security-standards/transport-layer-security-tls":
+        "UK Government - Using Transport Layer Security (TLS) in your organisation",
+    "https://www.nartac.com/Products/IISCrypto":
+        "Nartac - IIS Crypto",
+    "https://support.microsoft.com/en-gb/topic/microsoft-security-advisory-update-for-disabling-rc4-479fd6f0-c7b5-0671-975b-c45c3f2c0540#ID0EFR":
+        "Microsoft - Microsoft security advisory: Update for disabling RC4",
+    "https://freakattack.com/":
+        "FREAK Attack - Tracking the FREAK Attack",
+    "https://docs.microsoft.com/en-us/security-updates/securitybulletins/2015/ms15-055":
+        "Microsoft - Microsoft Security Bulletin MS15-055 - Important",
+    "https://weakdh.org/sysadmin.html":
+        "WeakDH - Guide to Deploying Diffie-Hellman for TLS",
+    "https://www.tenable.com/plugins/nessus/53360":
+        "Tenable - SSL Server Accepts Weak Diffie-Hellman Keys",
+    "https://www.zenarmor.com/docs/network-security-tutorials/best-practices-for-ssl-tls-implementation#discovering-phase-for-ssltls-certificate":
+        "Zenarmor - SSL/TLS Implementation Best Practices: Core Phases",
+    "https://owasp.org/www-project-web-security-testing-guide/v41/4-Web_Application_Security_Testing/09-Testing_for_Weak_Cryptography/01-Testing_for_Weak_SSL_TLS_Ciphers_Insufficient_Transport_Layer_Protection":
+        "OWASP - Testing for Weak SSL TLS Ciphers Insufficient Transport Layer Protection",
+    "https://wiki.openssl.org/index.php/SSL_and_TLS_Protocols#:~:text=aNULL":
+        "OpenSSL - SSL and TLS Protocols",
+    "https://nvd.nist.gov/vuln/detail/CVE-2009-3555":
+        "NIST - CVE-2009-3555",
+    "https://www.tenable.com/plugins/nessus/51893":
+        "Tenable - OpenSSL SSL_OP_NETSCAPE_REUSE_CIPHER_CHANGE_BUG Ciphersuite Disabled Cipher Issue",
+    "https://terrapin-attack.com/":
+        "Terrapin Attack - Terrapin Attack",
+    "https://datatracker.ietf.org/doc/html/rfc9142":
+        "IETF - RFC 9142: Key Exchange (KEX) Method Updates and Recommendations for Secure Shell (SSH)",
+    "https://www.virtuesecurity.com/kb/ssh-weak-key-exchange-algorithms-enabled/":
+        "Virtue Security - SSH Weak Key Exchange Algorithms Enabled",
+    "https://www.rfc-editor.org/rfc/rfc8732.html#name-deprecated-algorithms":
+        "RFC Editor - RFC 8732: Generic Security Service Application Program Interface (GSS-API) Key Exchange with SHA-2",
+    "https://wiki.mozilla.org/Security/Guidelines/OpenSSH#OpenSSH_server":
+        "Mozilla - Security/Guidelines/OpenSSH",
+    "http://www.openssh.com":
+        "OpenSSH - OpenSSH",
+    "https://csrc.nist.gov/pubs/sp/800/40/r4/final":
+        "NIST - Guide to Enterprise Patch Management Planning: Preventive Maintenance for Technology",
+    "https://www.ncsc.gov.uk/collection/vulnerability-management":
+        "NCSC - Vulnerability management",
+    "https://www.cisa.gov/news-events/news/understanding-patches-and-software-updates":
+        "CISA - Understanding Patches and Software Updates",
+    "https://www.tenable.com/plugins/nessus/10884":
+        "Tenable - Network Time Protocol (NTP) Server Detection",
+    "https://www.tenable.com/plugins/nessus/10114":
+        "Tenable - ICMP Timestamp Request Remote Date Disclosure",
+    "https://www.rfc-editor.org/rfc/rfc792":
+        "RFC Editor - RFC 792: Internet Control Message Protocol",
+    "https://www.tenable.com/plugins/nessus/35371":
+        "Tenable - DNS Server hostname.bind Map Hostname Disclosure",
+    "https://www.rfc-editor.org/rfc/rfc4892":
+        "RFC Editor - RFC 4892: Requirements for a Mechanism Identifying a Name Server Instance",
     "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html":
         "OWASP - HTTP Strict Transport Security Cheat Sheet",
     "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html":

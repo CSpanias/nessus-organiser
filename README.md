@@ -83,9 +83,13 @@ uv tool upgrade nessus-organiser
 - Generate self-contained, searchable HTML reports that work offline
 - Copy report sections or the complete report as Markdown
 - Deduplicate references
+- Use curated page titles for bundled references without network access
 - Produce reusable reporting outputs
 - Generate one tabbed HTML report containing all applicable report types
 - Parse each input once when generating all report types
+
+Bundled reference titles are maintained locally. For unrecognised reference
+URLs, labels are inferred from the URL rather than fetched from the page.
 
 ## Supported Plugin IDs
 

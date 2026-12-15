@@ -174,6 +174,14 @@ class HtmlReportTests(unittest.TestCase):
         self.assertTrue(copies["remediation"].startswith("Strengthen TLS configurations"))
         self.assertIn("### References\n\n", copies["remediation"])
         self.assertIn("https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices", copies["remediation"])
+        self.assertIn(
+            "[Microsoft - TLS/SSL best practices]"
+            "(https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices)",
+            copies["remediation"],
+        )
+        self.assertIn(
+            '>Microsoft - TLS/SSL best practices</a>', remediation
+        )
         self.assertIn("### References\n\n", copies["report"])
         self.assertNotRegex(copies["report"], r"(?m)^## References$")
         without_references = render_html(
@@ -272,6 +280,7 @@ class HtmlReportTests(unittest.TestCase):
         self.assertNotIn("<h2>Report Overview</h2>", report)
         self.assertIn("<h4>References</h4>", report)
         self.assertIn('href="https://www.tenable.com/plugins/nessus/10884"', report)
+        self.assertIn(">Tenable - Network Time Protocol (NTP) Server Detection</a>", report)
 
     def test_patching_grouped_layout_has_no_severity_section(self) -> None:
         content = load_patch_management_content()
