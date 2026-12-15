@@ -338,6 +338,95 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertNotIn(absent, text)
                 self.assertTrue(finding.severity_justification)
 
+    def test_deprecated_tls_versions_customise_title_and_evidence(self) -> None:
+        content = load_tls_content()
+        cases = (
+            ("104743", "Deprecated TLS 1.0 Protocol Support", "TLS 1.0"),
+            ("157288", "Deprecated TLS 1.1 Protocol Support", "TLS 1.1"),
+            (None, "Deprecated TLS 1.0 and TLS 1.1 Protocol Support",
+             "TLS 1.0 and TLS 1.1"),
+        )
+        for plugin_id, title, evidence in cases:
+            with self.subTest(title=title):
+                plugins = [
+                    plugin(plugin_id, "TLS"),
+                ] if plugin_id else [
+                    plugin("104743", "TLS 1.0"),
+                    plugin("157288", "TLS 1.1"),
+                ]
+                findings = build_findings(organise_tls(plugins), content, build_evidence)
+                finding = analyse_tls_finding(findings[0], "internal", content)
+                self.assertEqual(finding.title, title)
+                self.assertEqual(
+                    finding.commentary_evidence,
+                    f"Testing identified support for {evidence}.",
+                )
+
+    def test_weak_cipher_types_customise_title_and_evidence(self) -> None:
+        content = load_tls_content()
+        cases = (
+            ("42873", "3DES-based Cipher Suites Supported", "3DES-based"),
+            ("65821", "RC4-based Cipher Suites Supported", "RC4-based"),
+            ("81606", "Export-grade RSA Cipher Suites Supported", "export-grade RSA"),
+        )
+        for plugin_id, title, evidence in cases:
+            with self.subTest(title=title):
+                findings = build_findings(
+                    organise_tls([plugin(plugin_id, "Cipher")]), content, build_evidence
+                )
+                finding = analyse_tls_finding(findings[0], "internal", content)
+                self.assertEqual(finding.title, title)
+                self.assertEqual(
+                    finding.commentary_evidence,
+                    f"Testing identified support for {evidence} cipher suites.",
+                )
+
+    def test_weak_certificate_types_customise_title_and_evidence(self) -> None:
+        content = load_tls_content()
+        cases = (
+            ("86067", "SHA-1 Certificate Signatures",
+             "Testing identified SHA-1 certificate signatures."),
+            ("60108", "RSA Keys Smaller Than 1024 Bits",
+             "Testing identified RSA keys smaller than 1024 bits."),
+            ("69551", "RSA Keys Smaller Than 2048 Bits",
+             "Testing identified RSA keys smaller than 2048 bits."),
+        )
+        for plugin_id, title, evidence in cases:
+            with self.subTest(title=title):
+                findings = build_findings(
+                    organise_tls([plugin(plugin_id, "Certificate")]),
+                    content,
+                    build_evidence,
+                )
+                finding = analyse_tls_finding(findings[0], "internal", content)
+                self.assertEqual(finding.title, title)
+                self.assertEqual(finding.commentary_evidence, evidence)
+
+    def test_certificate_configuration_starts_with_subheadings(self) -> None:
+        content = load_tls_content()
+        findings = build_findings(
+            organise_tls([
+                plugin("51192", "Invalid chain"),
+                plugin("15901", "Expired certificate"),
+            ]),
+            content,
+            build_evidence,
+        )
+        finding = analyse_tls_finding(findings[0], "internal", content)
+        text = build_report_sections([finding], "TLS").commentary[0][1]
+
+        self.assertNotIn(
+            "Testing identified the following TLS certificate configuration issues:",
+            text,
+        )
+        self.assertNotIn("- Certificate Expiry", text)
+        self.assertIn("#### Invalid or Untrusted Certificate Chain", text)
+        self.assertIn("#### Certificate Expiry", text)
+        self.assertRegex(
+            text,
+            r"^### Invalid TLS Certificate Configuration\n\n#### ",
+        )
+
     def test_requested_tls_plugins_have_scope_specific_ratings(self) -> None:
         groups = {
             "deprecated_ssl_support": ("20007", "78447", "78479", "89058"),

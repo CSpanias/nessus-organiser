@@ -259,21 +259,33 @@ def _apply_evidence(
         if export_grade:
             detected.append("export-grade RSA")
 
-        if len(detected) == 1:
+        cipher_title = {
+            "RC4-based": "RC4-based",
+            "3DES-based": "3DES-based",
+            "CBC-mode": "CBC-mode",
+            "export-grade RSA": "Export-grade RSA",
+        }
 
+        if len(detected) == 1:
+            finding.title = (
+                f"{cipher_title.get(detected[0], detected[0])} Cipher Suites Supported"
+            )
             finding.commentary_evidence = (
                 f"Testing identified support for {detected[0]} cipher suites."
             )
 
         elif len(detected) == 2:
-
+            finding.title = (
+                f"{cipher_title.get(detected[0], detected[0])} and "
+                f"{cipher_title.get(detected[1], detected[1])} Cipher Suites Supported"
+            )
             finding.commentary_evidence = (
                 f"Testing identified support for {detected[0]} and "
                 f"{detected[1]} cipher suites."
             )
 
         elif len(detected) > 2:
-
+            finding.title = "Weak and Deprecated Cipher Suites Supported"
             finding.commentary_evidence = (
                 "Testing identified support for "
                 + ", ".join(detected[:-1])
@@ -314,16 +326,7 @@ def _apply_evidence(
             )
 
         if issue_titles:
-
-            finding.commentary_evidence = (
-                "Testing identified the following TLS certificate "
-                "configuration issues:\n\n"
-                + "\n".join(
-                    f"- {title}"
-                    for title in sorted(set(issue_titles))
-                )
-            )
-
+            finding.commentary_evidence = ""
             finding.commentary = "\n\n".join(
                 issue_commentary
             )
@@ -367,14 +370,22 @@ def _apply_evidence(
         elif rsa2048:
             detected.append("RSA keys smaller than 2048 bits")
 
-        if len(detected) == 1:
+        title_parts = []
+        if sha1:
+            title_parts.append("SHA-1 Certificate Signatures")
+        elif weak_hash:
+            title_parts.append("Weak Certificate Signature Algorithms")
+        if rsa1024:
+            title_parts.append("RSA Keys Smaller Than 1024 Bits")
+        elif rsa2048:
+            title_parts.append("RSA Keys Smaller Than 2048 Bits")
 
-            finding.commentary_evidence = (f"Testing identified {detected[0]}.")
-
-        elif len(detected) == 2:
-
+        if title_parts:
+            finding.title = " and ".join(title_parts)
             finding.commentary_evidence = (
-                f"Testing identified {detected[0]} and {detected[1]}."
+                f"Testing identified {detected[0]}"
+                + (f" and {detected[1]}" if len(detected) == 2 else "")
+                + "."
             )
 
     return finding
