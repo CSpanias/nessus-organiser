@@ -94,19 +94,21 @@ def main() -> None:
     all_parser = subparsers.add_parser(
         "all",
         help=("Generate a combined tabbed report."),
-        description=("Generate one tabbed HTML report from a Nessus scan."),
+        description=("Generate one tabbed HTML report from Nessus scans."),
         formatter_class=CustomFormatter,
         epilog=dedent("""
         Example:
             nessus-organiser all -S internal internal.nessus
+            nessus-organiser all -S internal scan1.nessus scan2.nessus
             nessus-organiser all -S external external.nessus
         """),
     )
 
     all_parser.add_argument(
         "nessus_file",
+        nargs="+",
         type=Path,
-        help=("Path to the Nessus (.nessus) file to analyse."),
+        help=("Nessus (.nessus) files to analyse together."),
     )
 
     all_parser.add_argument(
@@ -144,8 +146,9 @@ def main() -> None:
 
     tls_parser.add_argument(
         "nessus_file",
+        nargs="+",
         type=Path,
-        help="Path to the Nessus (.nessus) file to analyse.",
+        help="Nessus (.nessus) files to analyse together.",
     )
 
     tls_parser.add_argument(
@@ -177,8 +180,9 @@ def main() -> None:
 
     patching_parser.add_argument(
         "nessus_file",
+        nargs="+",
         type=Path,
-        help=("Path to the Nessus (.nessus) file to analyse."),
+        help=("Nessus (.nessus) files to analyse together."),
     )
 
     patching_parser.add_argument(
@@ -216,8 +220,9 @@ def main() -> None:
 
     ssh_parser.add_argument(
         "nessus_file",
+        nargs="+",
         type=Path,
-        help="Path to the Nessus (.nessus) file to analyse.",
+        help="Nessus (.nessus) files to analyse together.",
     )
 
     ssh_parser.add_argument(
@@ -235,7 +240,9 @@ def main() -> None:
         description="Generate scope-specific closure suggestions for recognised plugins.",
         formatter_class=CustomFormatter,
     )
-    closure_parser.add_argument("nessus_file", type=Path, help="Nessus scan file.")
+    closure_parser.add_argument(
+        "nessus_file", nargs="+", type=Path, help="Nessus (.nessus) files to analyse together."
+    )
     closure_parser.add_argument(
         "-S", "--scope", choices=["internal", "external"], required=True,
         help="Assessment scope.",
@@ -252,14 +259,16 @@ def main() -> None:
         parser.print_help()
         return
 
-    if not args.nessus_file.is_file():
-        parser.error(f"Nessus input file not found or not a file: {args.nessus_file}")
+    for path in args.nessus_file:
+        if not path.is_file():
+            parser.error(f"Nessus input file not found or not a file: {path}")
+    nessus_file = args.nessus_file[0] if len(args.nessus_file) == 1 else args.nessus_file
 
     match args.command:
 
         case "all":
             all_reports.run(
-                nessus_file=args.nessus_file,
+                nessus_file=nessus_file,
                 scope=args.scope,
                 ithc=args.ithc,
                 csacyber=args.csacyber,
@@ -268,7 +277,7 @@ def main() -> None:
 
         case "tls":
             run_tls(
-                nessus_file=args.nessus_file,
+                nessus_file=nessus_file,
                 output_file=report_path("tls-review"),
                 scope=args.scope,
                 exclude_ips=args.exclude,
@@ -276,7 +285,7 @@ def main() -> None:
 
         case "patching":
             run_patching(
-                nessus_file=args.nessus_file,
+                nessus_file=nessus_file,
                 output_file=report_path("patch-management-review"),
                 scope=args.scope,
                 ithc=args.ithc,
@@ -285,7 +294,7 @@ def main() -> None:
 
         case "ssh":
             run_ssh(
-                nessus_file=args.nessus_file,
+                nessus_file=nessus_file,
                 output_file=report_path("ssh-review"),
                 scope=args.scope,
                 exclude_ips=args.exclude,
@@ -293,7 +302,7 @@ def main() -> None:
 
         case "closure":
             run_closure(
-                nessus_file=args.nessus_file,
+                nessus_file=nessus_file,
                 output_file=report_path("closure-review"),
                 scope=args.scope,
                 csacyber=args.csacyber,

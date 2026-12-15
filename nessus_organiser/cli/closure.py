@@ -1,5 +1,6 @@
 """Generate scope-specific suggestions for findings to review for closure."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from rich.console import Console
@@ -8,11 +9,13 @@ from nessus_organiser.common.progress import load_scan
 from nessus_organiser.content.loader import load_closure_content
 from nessus_organiser.findings.factory import build_finding
 from nessus_organiser.models.plugin import PluginFinding
-from nessus_organiser.reporting import AnalysisReport, generate_analysis_report, print_report_summary
+from nessus_organiser.reporting import (
+    AnalysisReport, generate_analysis_report, print_report_completion, print_report_summary,
+)
 
 
 def run(
-    nessus_file: Path, output_file: Path, scope: str, csacyber: bool = False,
+    nessus_file: Path | Sequence[Path], output_file: Path, scope: str, csacyber: bool = False,
     plugin_findings: list[PluginFinding] | None = None,
     console: Console | None = None,
     exclude_ips: list[str] | None = None,
@@ -29,7 +32,8 @@ def run(
     if report is None:
         return
     generated = generate_analysis_report(report, output_file)
-    print_report_summary(report, generated, console)
+    print_report_summary(report, console)
+    print_report_completion(generated, console)
 
 
 def analyse(

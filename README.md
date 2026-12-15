@@ -35,7 +35,7 @@ uv tool upgrade nessus-organiser
 
 ### Nessus Processing
 
-- Parse Nessus (`.nessus`) files directly
+- Combine one or more Nessus (`.nessus`) files in a single report
 - Show scan parsing and report-generation progress in interactive terminals
 - Extract host, service, plugin, CVSS, and reference information
 - Deduplicate findings where appropriate
@@ -85,7 +85,7 @@ uv tool upgrade nessus-organiser
 - Deduplicate references
 - Produce reusable reporting outputs
 - Generate one tabbed HTML report containing all applicable report types
-- Parse the input once when generating all report types
+- Parse each input once when generating all report types
 
 ## Supported Plugin IDs
 
@@ -176,6 +176,9 @@ nessus-organiser ssh -S internal internal.nessus
 # Generate one combined report, including closure review when applicable
 nessus-organiser all -S internal internal.nessus
 
+# Combine multiple scans in one report (also supported by individual commands)
+nessus-organiser all -S internal scan1.nessus scan2.nessus
+
 # Exclude findings affecting the testing VM (repeat --exclude for more IPs)
 nessus-organiser all -S internal --exclude 192.0.2.10 internal.nessus
 
@@ -207,10 +210,16 @@ Use `--exclude IP` to omit all findings for a host IP from a scan. The option
 can be repeated and matches either the Nessus report host name or its
 `host-ip` property.
 
+All report commands accept multiple scan files. When a host, plugin, port and
+protocol appear in more than one file, entries from the first supplied file
+are retained and later duplicates are omitted. Different ports and protocols
+are retained, as are entries without a host or plugin ID. Review scan order
+when overlapping entries contain different evidence or severity.
+
 Reports are created in a `nessus-organiser` directory under the current
 working directory. Filenames include the local date and time, for example
 `tls-review-20261123-215356.html`. Runs never overwrite existing
-reports, including if filenames collide. A report and its summary table are
+reports, including if filenames collide. A report and its summary are
 omitted without a message when there are no applicable findings. A message is
 shown when no closure rules are defined for the selected scope.
 

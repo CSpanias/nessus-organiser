@@ -9,6 +9,7 @@ single command execution.
 """
 
 from datetime import datetime
+from collections.abc import Sequence
 from pathlib import Path
 
 from nessus_organiser.cli import patching
@@ -17,12 +18,13 @@ from nessus_organiser.cli import ssh
 from nessus_organiser.cli import tls
 from nessus_organiser.common.progress import load_scan, report_progress
 from nessus_organiser.reporting import (
-    AnalysisReport, generate_combined_report, print_report_summary, report_path,
+    AnalysisReport, generate_combined_report, print_report_completion,
+    print_combined_summary, report_path,
 )
 
 
 def run(
-    nessus_file: Path,
+    nessus_file: Path | Sequence[Path],
     scope: str,
     ithc: bool = False,
     csacyber: bool = False,
@@ -33,7 +35,7 @@ def run(
 
     Args:
         nessus_file:
-            Path to the Nessus (.nessus) file.
+            Nessus scan file or files to combine.
 
         scope:
             Assessment scope. Expected values are
@@ -72,8 +74,9 @@ def run(
         progress.update(task, description="Generating combined report...", refresh=True)
         generated = generate_combined_report(reports, report_path("nessus-review", timestamp))
         if generated is not None:
-            for report in reports:
-                print_report_summary(report, generated, console)
+            print_combined_summary(reports, len(plugin_findings), console)
         if console is not None:
             console.print()
         progress.update(task, advance=1, description="Reports complete", refresh=True)
+    if generated is not None:
+        print_report_completion(generated, console)

@@ -12,6 +12,7 @@ from nessus_organiser.reporting.markdown import (
     _reflow_markdown,
     build_report_sections,
     escape_markdown_text,
+    format_reference,
     format_markdown,
 )
 
@@ -62,7 +63,7 @@ def _render_content(
                 detail += markdown.render(solution.partition("\n\n")[2])
             if finding.references:
                 references = "\n".join(
-                    f"- [{reference}]({reference})"
+                    f"- {format_reference(reference)}"
                     for reference in sorted(set(finding.references))
                 )
                 detail += markdown.render("#### References\n\n" + references)

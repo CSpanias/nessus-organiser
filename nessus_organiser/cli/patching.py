@@ -4,6 +4,7 @@ nessus_organiser.cli.patch_management
 Patch management report generation commands.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from rich.console import Console
@@ -23,10 +24,12 @@ from nessus_organiser.content.loader import load_patch_management_content
 from nessus_organiser.findings.factory import build_findings
 from nessus_organiser.organising.patching import organise_patch_management
 from nessus_organiser.models.plugin import PluginFinding
-from nessus_organiser.reporting import AnalysisReport, generate_analysis_report, print_report_summary
+from nessus_organiser.reporting import (
+    AnalysisReport, generate_analysis_report, print_report_completion, print_report_summary,
+)
 
 def run(
-    nessus_file: Path,
+    nessus_file: Path | Sequence[Path],
     output_file: Path,
     scope: str,
     ithc: bool = False,
@@ -60,7 +63,8 @@ def run(
     if report is None:
         return
     generated = generate_analysis_report(report, output_file)
-    print_report_summary(report, generated, console)
+    print_report_summary(report, console)
+    print_report_completion(generated, console)
 
 
 def analyse(

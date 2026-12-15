@@ -27,8 +27,11 @@ def print_summary_table(
 
     table = Table(
         title=title,
-        box=box.ROUNDED,
-        header_style="bold",
+        title_justify="left",
+        box=None,
+        show_header=False,
+        padding=(0, 1),
+        min_width=len(title),
     )
 
     table.add_column("Metric", no_wrap=True, style="bold")

@@ -9,6 +9,50 @@ from nessus_organiser.reporting.markdown import (
 
 
 class MarkdownReportTests(unittest.TestCase):
+    def test_references_use_publisher_and_title_labels(self) -> None:
+        examples = {
+            "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html":
+                "OWASP - HTTP Strict Transport Security Cheat Sheet",
+            "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html":
+                "OWASP - HTTP Security Response Headers Cheat Sheet",
+            "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/":
+                "MDN - HTTP headers",
+            "https://learn.microsoft.com/en-us/azure/virtual-machines/mitigate-se":
+                "Microsoft - Guidance for mitigating silicon based micro-architectural and speculative execution side-channel vulnerabilities",
+            "https://github.com/microsoft/SpeculationControl":
+                "Microsoft - SpeculationControl",
+            "https://eitca.org/cybersecurity/eitc-is-acss-advanced-computer-systems-security/timing-attacks/cpu-timing-attacks/examination-review-cpu-timing-attacks/what-is-speculative-execution-and-how-does-it-contribute-to-the-vulnerability-of-modern-processors-to-timing-attacks-like-spectre/":
+                "EITCA - What is speculative execution, and how does it contribute to the vulnerability of modern processors to timing attacks like Spectre?",
+            "https://nvd.nist.gov/vuln/detail/cve-2022-0001":
+                "NIST - CVE-2022-0001",
+        }
+        finding = Finding(
+            id="REF", title="References", category="test", severity="Low",
+            instances=1, hosts=1, services=1, references=list(examples),
+        )
+
+        rendered = build_report_sections([finding], "Report").references
+
+        for url, label in examples.items():
+            with self.subTest(url=url):
+                self.assertIn(f"- [{label}]({url})", rendered)
+                self.assertNotIn(f"- [{url}]({url})", rendered)
+
+    def test_reference_fallback_uses_company_and_readable_url_title(self) -> None:
+        finding = Finding(
+            id="REF", title="Reference", category="test", severity="Low",
+            instances=1, hosts=1, services=1,
+            references=[
+                "https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices",
+            ],
+        )
+
+        self.assertEqual(
+            build_report_sections([finding], "Report").references,
+            "- [Microsoft - SSLStream Best Practices]"
+            "(https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices)",
+        )
+
     def test_summary_explains_host_plugin_deduplication(self) -> None:
         statistics = {
             "summary": {

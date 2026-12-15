@@ -7,12 +7,62 @@ Build Markdown for report content and clipboard copying.
 import re
 
 from typing import NamedTuple
+from urllib.parse import unquote, urlsplit
 
 from nessus_organiser.models.finding import Finding
 
 _LIST_ITEM_PATTERN = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _HEADING_PATTERN = re.compile(r"^#{1,6}\s+")
 _CODE_FENCE_PATTERN = re.compile(r"^\s*(`{3}|~{3})")
+_REFERENCE_LABELS = {
+    "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html":
+        "OWASP - HTTP Strict Transport Security Cheat Sheet",
+    "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html":
+        "OWASP - HTTP Security Response Headers Cheat Sheet",
+    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/":
+        "MDN - HTTP headers",
+    "https://learn.microsoft.com/en-us/azure/virtual-machines/mitigate-se":
+        "Microsoft - Guidance for mitigating silicon based micro-architectural and speculative execution side-channel vulnerabilities",
+    "https://github.com/microsoft/SpeculationControl":
+        "Microsoft - SpeculationControl",
+    "https://eitca.org/cybersecurity/eitc-is-acss-advanced-computer-systems-security/timing-attacks/cpu-timing-attacks/examination-review-cpu-timing-attacks/what-is-speculative-execution-and-how-does-it-contribute-to-the-vulnerability-of-modern-processors-to-timing-attacks-like-spectre/":
+        "EITCA - What is speculative execution, and how does it contribute to the vulnerability of modern processors to timing attacks like Spectre?",
+    "https://nvd.nist.gov/vuln/detail/cve-2022-0001":
+        "NIST - CVE-2022-0001",
+}
+_REFERENCE_COMPANIES = {
+    "apache.org": "Apache",
+    "cisa.gov": "CISA",
+    "eitca.org": "EITCA",
+    "gov.uk": "UK Government",
+    "ietf.org": "IETF",
+    "mozilla.org": "Mozilla",
+    "nist.gov": "NIST",
+    "owasp.org": "OWASP",
+    "rfc-editor.org": "RFC Editor",
+    "tenable.com": "Tenable",
+    "microsoft.com": "Microsoft",
+    "ncsc.gov.uk": "NCSC",
+    "nginx.org": "NGINX",
+    "nartac.com": "Nartac",
+    "oneuptime.com": "OneUptime",
+    "openssh.com": "OpenSSH",
+    "openssl.org": "OpenSSL",
+    "virtuesecurity.com": "Virtue Security",
+    "zenarmor.com": "Zenarmor",
+}
+_REFERENCE_ACRONYMS = {
+    "api": "API",
+    "cve": "CVE",
+    "dh": "DH",
+    "http": "HTTP",
+    "iis": "IIS",
+    "rc4": "RC4",
+    "ssl": "SSL",
+    "sslstream": "SSLStream",
+    "ssh": "SSH",
+    "tls": "TLS",
+}
 
 
 class ReportSections(NamedTuple):
@@ -28,6 +78,37 @@ def escape_markdown_text(value: str) -> str:
     """Keep scanner-provided text literal in Markdown output."""
     value = " ".join(value.splitlines())
     return re.sub(r"([\\`*_{}\[\]()#+.!|<>-])", r"\\\1", value)
+
+
+def format_reference(reference: str) -> str:
+    """Render a reference with a publisher and readable title."""
+    label = _REFERENCE_LABELS.get(reference)
+    if label is None:
+        parsed = urlsplit(reference)
+        hostname = (parsed.hostname or "").lower().removeprefix("www.")
+        if hostname == "github.com":
+            owner = parsed.path.strip("/").split("/", 1)[0].lower()
+            company = "Microsoft" if owner == "microsoft" else owner.title()
+        else:
+            matches = [
+                (domain, name) for domain, name in _REFERENCE_COMPANIES.items()
+                if hostname == domain or hostname.endswith(f".{domain}")
+            ]
+            company = max(matches, key=lambda match: len(match[0]))[1] if matches else (
+                hostname.rsplit(".", 2)[-2].replace("-", " ").title()
+                if "." in hostname else hostname.title()
+            )
+
+        slug = unquote(parsed.path.rstrip("/").rsplit("/", 1)[-1])
+        slug = re.sub(r"\.(?:html?|php)$", "", slug, flags=re.IGNORECASE)
+        title = " ".join(
+            _REFERENCE_ACRONYMS.get(word.lower(), word.capitalize())
+            for word in re.split(r"[_-]+", slug)
+            if word
+        ) or "Home"
+        label = f"{company} - {title}"
+
+    return f"[{label}]({reference})"
 
 
 def _reflow_markdown(text: str | None) -> str:
@@ -386,7 +467,7 @@ def build_report_sections(
     reference_output: list[str] = []
     if references:
         for reference in sorted(references):
-            reference_output.append(f"- [{reference}]({reference})")
+            reference_output.append(f"- {format_reference(reference)}")
 
     return ReportSections(
         title=title,

@@ -78,20 +78,15 @@ class CliReportTests(unittest.TestCase):
                 all_reports.run(scan, "internal")
 
             rendered = output.getvalue()
-            for title in (
-                "TLS Analysis Summary", "Patch Management Analysis Summary",
-                "Closure Review Summary",
-            ):
-                with self.subTest(title=title):
-                    self.assertRegex(
-                        rendered, r"\r\x1b\[2K(?:\x1b\[[0-9;]*m)*\s*" + re.escape(title)
-                    )
+            self.assertIn("Analysis Summary", rendered)
             self.assertNotIn("No findings for Insecure SSH", rendered)
             self.assertRegex(
                 rendered, r"\r\x1b\[2K\n[^\r\n]*\r\x1b\[2KReports complete"
             )
             plain = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", rendered)
             self.assertRegex(plain, r"Reports complete[^\r\n]*100% 4/4")
+            self.assertEqual(plain.count("HTML Output"), 1)
+            self.assertLess(plain.rindex("Reports complete"), plain.index("Assessment Complete"))
 
     def test_interactive_scan_progress_reports_real_host_counts(self) -> None:
         output = io.StringIO()
@@ -166,6 +161,81 @@ class CliReportTests(unittest.TestCase):
         load.assert_called_once_with(Path("scan.nessus"), exclude_ips=None)
         for command in (tls, patching, ssh, closure):
             self.assertIs(command.call_args.args[0], findings)
+
+    def test_multiple_scans_deduplicate_services_and_keep_distinct_ports(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            first = base / "first.nessus"
+            second = base / "second.nessus"
+            first.write_text(scan_xml(), encoding="utf-8")
+            second.write_text(
+                scan_xml().replace(
+                    '<ReportItem pluginID="104743" pluginName="TLS" severity="2" port="443" protocol="tcp"/>',
+                    '<ReportItem pluginID="104743" pluginName="TLS duplicate" severity="2" port="443" protocol="tcp"/>'
+                    '<ReportItem pluginID="104743" pluginName="TLS other port" severity="2" port="8443" protocol="tcp"/>'
+                    '<ReportItem pluginID="104743" pluginName="TLS UDP" severity="2" port="443" protocol="udp"/>',
+                ),
+                encoding="utf-8",
+            )
+            findings = load_scan([first, second])
+            tls = [finding for finding in findings if finding.plugin_id == "104743"]
+            self.assertEqual(len(findings), 8)
+            self.assertEqual(
+                [(finding.plugin_name, finding.port, finding.protocol) for finding in tls],
+                [("TLS", 443, "tcp"), ("TLS other port", 8443, "tcp"), ("TLS UDP", 443, "udp")],
+            )
+
+    def test_multiple_scans_apply_host_exclusions_to_each_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            first = base / "first.nessus"
+            second = base / "second.nessus"
+            first.write_text(scan_xml().replace("host-a", "192.0.2.10"), encoding="utf-8")
+            second.write_text(scan_xml().replace("host-a", "192.0.2.20"), encoding="utf-8")
+
+            findings = load_scan([first, second], exclude_ips=["192.0.2.10"])
+
+            self.assertEqual(len(findings), 6)
+            self.assertEqual({finding.host for finding in findings}, {"192.0.2.20"})
+
+    def test_all_commands_combine_multiple_scans_into_one_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "first.nessus").write_text(scan_xml(), encoding="utf-8")
+            (base / "second.nessus").write_text(
+                scan_xml().replace("host-a", "host-b"), encoding="utf-8"
+            )
+            for command, name in (
+                ("all", "nessus-review"),
+                ("tls", "tls-review"),
+                ("ssh", "ssh-review"),
+                ("patching", "patch-management-review"),
+                ("closure", "closure-review"),
+            ):
+                with self.subTest(command=command):
+                    result = self.run_cli(
+                        directory, command, "-S", "internal", "first.nessus", "second.nessus"
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertTrue(self.only_report(base, name).is_file())
+                    if command == "all":
+                        self.assertIn("Parsed Plugins: 12", result.stdout)
+                        self.assertIn("Affected Hosts: 2", result.stdout)
+                    elif command == "closure":
+                        self.assertRegex(result.stdout, r"Affected Hosts\s+2")
+                    else:
+                        self.assertRegex(result.stdout, r"Parsed Plugins\s+12")
+
+    def test_missing_additional_scan_does_not_create_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "first.nessus").write_text(scan_xml(), encoding="utf-8")
+            result = self.run_cli(
+                directory, "all", "-S", "internal", "first.nessus", "missing.nessus"
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("missing.nessus", result.stderr)
+            self.assertFalse((base / "nessus-organiser").exists())
 
     def reports(self, base: Path, name: str) -> list[Path]:
         return sorted((base / "nessus-organiser").glob(f"{name}-*.html"))
@@ -476,8 +546,9 @@ class CliReportTests(unittest.TestCase):
             report = self.only_report(base, "nessus-review").read_text(encoding="utf-8")
             self.assertEqual(len(re.findall(r'<button type="button" role="tab"', report)), 1)
             self.assertIn(">Closure</button>", report)
-            self.assertIn("Closure Review Summary", result.stdout)
-            self.assertNotIn("Analysis Summary", result.stdout)
+            self.assertIn("Analysis Summary", result.stdout)
+            self.assertIn("Parsed Plugins: 1", result.stdout)
+            self.assertIn("Matched Plugins: 1", result.stdout)
 
     def test_combined_summary_uses_collision_resolved_filename(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -491,7 +562,20 @@ class CliReportTests(unittest.TestCase):
                 all_reports.run(scan, "internal")
             self.assertEqual(output.read_text(encoding="utf-8"), "existing")
             self.assertTrue((base / "nessus-review-1.html").is_file())
-            self.assertEqual(stdout.getvalue().count("nessus-review-1.html"), 4)
+            rendered = stdout.getvalue()
+            self.assertEqual(rendered.count("nessus-review-1.html"), 1)
+            self.assertIn(f"HTML Output       : {base / 'nessus-review-1.html'}", rendered)
+            self.assertEqual(rendered.count("Assessment Complete"), 1)
+            self.assertNotIn("Output Directory", rendered)
+            self.assertNotIn("Output File", rendered)
+            self.assertEqual(rendered.count("Parsed Plugins:"), 1)
+            self.assertIn("Parsed Plugins: 6", rendered)
+            for metric in ("Excluded Plugins", "Processed Plugins", "Identified Categories", "Generated Findings"):
+                with self.subTest(metric=metric):
+                    section = rendered.split(f"  {metric}:\n", 1)[1]
+                    self.assertRegex(section, r"^    TLS/SSL: \d+\n    Patch Management: \d+\n    SSH: \d+")
+            self.assertIn("Matched Plugins: 2", rendered)
+            self.assertIn("Affected Hosts: 1", rendered)
 
     def test_runs_create_timestamped_reports_without_overwriting(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -532,7 +616,11 @@ class CliReportTests(unittest.TestCase):
                     self.assertIn(summary, result.stdout)
                     report = self.only_report(base, name)
                     self.assertTrue(report.is_file())
-                    self.assertIn(report.name, result.stdout)
+                    self.assertEqual(result.stdout.count(report.name), 1)
+                    self.assertIn("Assessment Complete", result.stdout)
+                    self.assertIn("HTML Output", result.stdout)
+                    self.assertNotIn("Output Directory", result.stdout)
+                    self.assertNotIn("Output File", result.stdout)
 
 
 if __name__ == "__main__":
