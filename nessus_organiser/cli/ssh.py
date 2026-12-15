@@ -120,6 +120,9 @@ def analyse(plugin_findings: list[PluginFinding], scope: str) -> AnalysisReport 
         remediation_introduction=ssh_content.get(
             "remediation_introduction"
         ),
+        grouped=True,
+        show_severity=True,
+        references_in_remediation=True,
         summary_title="SSH Analysis Summary",
         summary_rows=[
             ("Parsed Plugins", f"{len(plugin_findings):,}"),

@@ -1,4 +1,4 @@
-title: Insecure SSH Cryptographic Configuration
+title: Secure Shell (SSH) Misconfigurations
 
 introduction: |
   The following findings relate to SSH cryptographic hardening controls.
@@ -20,6 +20,11 @@ terrapin_prefix_truncation:
 
     internal: Informational
     external: Informational
+
+  severity_justification:
+    internal: |
+      Practical exploitation is unlikely in most environments due to required
+      client compatibility and secure modern configurations.
 
   commentary: |
     Multiple remote SSH servers were vulnerable to an Adversary-in-the-Middle
@@ -44,6 +49,15 @@ weak_mac_algorithms:
 
     internal: Informational
     external: Informational
+
+  severity_justification:
+    internal: |
+      Although legacy cryptographic algorithms remained enabled, stronger
+      alternatives were also supported and would typically be negotiated by
+      modern SSH clients. No viable attack path was identified during the
+      assessment, and exploitation would generally require specific
+      environmental conditions, a privileged network position, or the use of
+      legacy client software.
 
   commentary: |
     Various SSH services were found to support weak Message Authentication
@@ -79,6 +93,15 @@ weak_key_exchange_algorithms:
 
     internal: Informational
     external: Informational
+
+  severity_justification:
+    internal: |
+      Although legacy cryptographic algorithms remained enabled, stronger
+      alternatives were also supported and would typically be negotiated by
+      modern SSH clients. No viable attack path was identified during the
+      assessment, and exploitation would generally require specific
+      environmental conditions, a privileged network position, or the use of
+      legacy client software.
 
   commentary: |
     The SSH service was configured to support legacy and cryptographically
@@ -124,6 +147,15 @@ cbc_mode_ciphers:
     internal: Informational
     external: Informational
 
+  severity_justification:
+    internal: |
+      Although legacy cryptographic algorithms remained enabled, stronger
+      alternatives were also supported and would typically be negotiated by
+      modern SSH clients. No viable attack path was identified during the
+      assessment, and exploitation would generally require specific
+      environmental conditions, a privileged network position, or the use of
+      legacy client software.
+
   commentary: |
     The SSH service was configured to support cipher block chaining (CBC) mode
     encryption algorithms (e.g. `aes128-cbc` and `aes256-cbc`). These cipher
@@ -160,6 +192,13 @@ weak_algorithms_supported:
 
     internal: Informational
     external: Informational
+
+  severity_justification:
+    internal: |
+      Modern SSH implementations and clients typically prioritise stronger
+      cryptographic algorithms by default. The issue primarily represents a
+      cryptographic hardening opportunity rather than a practical compromise
+      scenario.
 
   commentary: |
     The SSH service was configured to support weak cryptographic algorithms,
@@ -209,6 +248,11 @@ ssh_protocol_v1:
 
     internal: Informational
     external: Informational
+
+  severity_justification:
+    internal: |
+      Although SSHv1 is supported, no evidence of its active use was
+      identified and modern clients default to SSHv2.
 
   commentary: |
     The remote SSH service is configured to support SSH protocol version 1.

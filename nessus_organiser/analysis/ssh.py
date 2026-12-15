@@ -35,6 +35,11 @@ def analyse_ssh_finding(
     """
 
     finding = _apply_scope(finding=finding, scope=scope)
+    finding.severity_justification = (
+        content[finding.category]
+        .get("severity_justification", {})
+        .get(scope)
+    )
 
     return finding
 

@@ -50,7 +50,7 @@ _REFERENCE_LABELS = {
     "https://www.tenable.com/plugins/nessus/51893":
         "Tenable - OpenSSL SSL_OP_NETSCAPE_REUSE_CIPHER_CHANGE_BUG Ciphersuite Disabled Cipher Issue",
     "https://terrapin-attack.com/":
-        "Terrapin Attack - Terrapin Attack",
+        "Terrapin Attack",
     "https://datatracker.ietf.org/doc/html/rfc9142":
         "IETF - RFC 9142: Key Exchange (KEX) Method Updates and Recommendations for Secure Shell (SSH)",
     "https://www.virtuesecurity.com/kb/ssh-weak-key-exchange-algorithms-enabled/":

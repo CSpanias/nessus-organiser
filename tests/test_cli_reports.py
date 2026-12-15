@@ -280,7 +280,8 @@ class CliReportTests(unittest.TestCase):
             self.assertEqual(len(panels), 5)
             tls, patching, ssh, report = panels[1:]
             self.assertIn("<h2>TLS Configuration and Certificate Weaknesses</h2>", tls)
-            self.assertIn("Insecure SSH Cryptographic Configuration", ssh)
+            self.assertIn("<h2>Secure Shell (SSH) Misconfigurations</h2>", ssh)
+            self.assertIn('<section class="panel"><h2>Severity</h2>', ssh)
             tls_remediation = tls.split('<section class="panel"><h2>Remediation</h2>', 1)[1].split("</section>", 1)[0]
             self.assertIn("Strengthen TLS configurations across affected services", tls_remediation)
             self.assertIn("<h3>References</h3>", tls_remediation)
@@ -301,7 +302,10 @@ class CliReportTests(unittest.TestCase):
                 self.assertIn(f'href="https://www.tenable.com/plugins/nessus/{plugin_id}"', card)
                 self.assertIn("<h4>References</h4>", card)
                 self.assertNotIn("<summary>Remediation</summary>", card)
-                self.assertIn("finding is therefore closed.", " ".join(card.split()))
+                if plugin_id == "10114":
+                    self.assertNotIn("finding is therefore closed.", " ".join(card.split()))
+                else:
+                    self.assertIn("finding is therefore closed.", " ".join(card.split()))
                 self.assertNotIn("Closure may be appropriate", " ".join(card.split()))
             self.assertNotIn('<section class="panel"><h2>References</h2>', report)
             self.assertNotIn("# Remediation", report)
@@ -643,6 +647,65 @@ class CliReportTests(unittest.TestCase):
                     self.assertIn("HTML Output", result.stdout)
                     self.assertNotIn("Output Directory", result.stdout)
                     self.assertNotIn("Output File", result.stdout)
+
+    def test_ssh_report_shows_internal_severity_downgrades(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            items = "".join(
+                f'<ReportItem pluginID="{plugin_id}" pluginName="SSH test" '
+                'severity="0" port="22" protocol="tcp"/>'
+                for plugin_id in ("187315", "71049", "153953", "70658", "90317", "10882")
+            )
+            (base / "scan.nessus").write_text(
+                '<NessusClientData_v2><Report><ReportHost name="host-a">'
+                + items
+                + "</ReportHost></Report></NessusClientData_v2>",
+                encoding="utf-8",
+            )
+
+            result = self.run_cli(directory, "ssh", "-S", "internal", "scan.nessus")
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = self.only_report(base, "ssh-review").read_text(encoding="utf-8")
+            self.assertIn("<h1>Secure Shell (SSH) Misconfigurations</h1>", report)
+            for section in ("report", "finding", "remediation"):
+                self.assertIn(f'aria-label="Copy {section} Markdown"', report)
+            self.assertIn("<h3>References</h3>", report)
+            self.assertNotIn('<section class="panel"><h2>References</h2>', report)
+            self.assertIn(
+                "[OpenSSH - OpenSSH](http://www.openssh.com)",
+                report,
+            )
+            self.assertIn(
+                "[Terrapin Attack](https://terrapin-attack.com/)",
+                report,
+            )
+            self.assertNotIn("Terrapin Attack - Terrapin Attack", report)
+            severity = report.split(
+                '<section class="panel"><h2>Severity</h2>', 1
+            )[1].split("</section>", 1)[0]
+            self.assertEqual(severity.count("<strong>Severity:</strong> Informational"), 6)
+            self.assertIn(
+                "Practical exploitation is unlikely in most environments due to "
+                "required client compatibility and secure modern configurations.",
+                severity,
+            )
+            self.assertEqual(
+                severity.count(
+                    "Although legacy cryptographic algorithms remained enabled"
+                ),
+                6,
+            )
+            self.assertIn(
+                "The issue primarily represents a cryptographic hardening "
+                "opportunity rather than a practical compromise scenario.",
+                severity,
+            )
+            self.assertIn(
+                "Although SSHv1 is supported, no evidence of its active use was "
+                "identified and modern clients default to SSHv2.",
+                severity,
+            )
 
 
 if __name__ == "__main__":

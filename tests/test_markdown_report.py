@@ -67,6 +67,8 @@ class MarkdownReportTests(unittest.TestCase):
                 "Nartac - IIS Crypto",
             "https://datatracker.ietf.org/doc/html/rfc9142":
                 "IETF - RFC 9142: Key Exchange (KEX) Method Updates and Recommendations for Secure Shell (SSH)",
+            "https://terrapin-attack.com/":
+                "Terrapin Attack",
             "https://csrc.nist.gov/pubs/sp/800/40/r4/final":
                 "NIST - Guide to Enterprise Patch Management Planning: Preventive Maintenance for Technology",
             "https://www.cisa.gov/news-events/news/understanding-patches-and-software-updates":
