@@ -273,7 +273,7 @@ class HtmlReportTests(unittest.TestCase):
             copied,
             "An NTP service on the internal network offers limited additional "
             "attack value and, by itself, does not demonstrate a path to "
-            "compromise. The finding is therefore closed.",
+            "compromise.",
         )
         self.assertNotIn("Nessus plugin 10884 was identified", copied)
         self.assertNotIn("References", copied)

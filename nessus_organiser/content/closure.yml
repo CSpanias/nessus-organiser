@@ -11,7 +11,7 @@ plugins:
       commentary: |
         An NTP service on the internal network offers limited additional
         attack value and, by itself, does not demonstrate a path to
-        compromise. The finding is therefore closed.
+        compromise.
 
       references:
         - https://www.tenable.com/plugins/nessus/10884
@@ -21,8 +21,7 @@ plugins:
     internal:
       commentary: |
         ICMP timestamp responses disclose system time but generally provide
-        limited additional attack value in an internal network. The finding
-        is therefore closed.
+        limited additional attack value in an internal network.
 
       references:
         - https://www.tenable.com/plugins/nessus/10114

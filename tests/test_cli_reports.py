@@ -380,7 +380,7 @@ class CliReportTests(unittest.TestCase):
                     self.assertNotIn("SC-2101", report)
                     self.assertIn("limited additional attack value", report)
                     self.assertIn("www.tenable.com/plugins/nessus/10884", report)
-                    self.assertIn("The finding is therefore closed.", " ".join(report.split()))
+                    self.assertNotIn("The finding is therefore closed.", " ".join(report.split()))
                     self.assertNotIn("Closure may be appropriate", " ".join(report.split()))
                     self.assertNotIn("host-a", report)
 
@@ -402,6 +402,25 @@ class CliReportTests(unittest.TestCase):
                     help_result = self.run_cli(directory, command, "--help")
                     self.assertEqual(help_result.returncode, 0)
                     self.assertNotIn("--csacyber", help_result.stdout)
+
+            (base / "scan.nessus").write_text(
+                scan_xml(include_icmp=True, include_ntp=True, include_dns=False),
+                encoding="utf-8",
+            )
+            previous = set(self.reports(base, "closure-review"))
+            result = self.run_cli(directory, "closure", "-S", "internal", "scan.nessus")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            created = set(self.reports(base, "closure-review")) - previous
+            self.assertEqual(len(created), 1)
+            report = created.pop().read_text(encoding="utf-8")
+            for plugin_id in ("10114", "10884"):
+                card = next(
+                    card for card in re.findall(
+                        r'<article class="finding">(.*?)</article>', report, re.S
+                    )
+                    if f"Nessus {plugin_id}</span>" in card
+                )
+                self.assertNotIn("The finding is therefore closed.", " ".join(card.split()))
 
             previous = set(self.reports(base, "closure-review"))
             result = self.run_cli(
