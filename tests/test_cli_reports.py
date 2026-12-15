@@ -279,6 +279,7 @@ class CliReportTests(unittest.TestCase):
             panels = re.split(r'(?=<section class="report-content" role="tabpanel")', combined)
             self.assertEqual(len(panels), 5)
             tls, patching, ssh, report = panels[1:]
+            self.assertIn("<h2>TLS Configuration and Certificate Weaknesses</h2>", tls)
             self.assertIn("Insecure SSH Cryptographic Configuration", ssh)
             tls_remediation = tls.split('<section class="panel"><h2>Remediation</h2>', 1)[1].split("</section>", 1)[0]
             self.assertIn("Strengthen TLS configurations across affected services", tls_remediation)
@@ -570,10 +571,12 @@ class CliReportTests(unittest.TestCase):
             self.assertNotIn("Output File", rendered)
             self.assertEqual(rendered.count("Parsed Plugins:"), 1)
             self.assertIn("Parsed Plugins: 6", rendered)
-            for metric in ("Excluded Plugins", "Processed Plugins", "Identified Categories", "Generated Findings"):
-                with self.subTest(metric=metric):
-                    section = rendered.split(f"  {metric}:\n", 1)[1]
-                    self.assertRegex(section, r"^    TLS/SSL: \d+\n    Patch Management: \d+\n    SSH: \d+")
+            for label in ("TLS/SSL", "Patch Management", "SSH"):
+                with self.subTest(label=label):
+                    section = rendered.split(f"  {label}\n", 1)[1].split("\n\n", 1)[0]
+                    self.assertRegex(section, r"Processed Plugins: \d+ \| Excluded Plugins: \d+")
+                    self.assertRegex(section, r"Identified Categories: \d+ \| Generated Findings: \d+")
+            self.assertIn("Patch Vulnerabilities: 1 | Legacy Vulnerabilities: 1", rendered)
             self.assertIn("Matched Plugins: 2", rendered)
             self.assertIn("Affected Hosts: 1", rendered)
 

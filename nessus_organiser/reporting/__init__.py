@@ -47,22 +47,33 @@ def print_combined_summary(
     reports: list[AnalysisReport], parsed_plugins: int, console: Console | None = None,
 ) -> None:
     console = console or Console()
-    metrics: dict[str, list[tuple[str, str]]] = {}
-    for report in reports:
-        for metric, value in report.summary_rows:
-            if metric != "Parsed Plugins":
-                metrics.setdefault(metric, []).append((report.label, value))
-
     console.print()
     console.print("Analysis Summary", style="bold")
     console.print(f"  Parsed Plugins: {parsed_plugins:,}", markup=False)
-    for metric, values in metrics.items():
-        if len(values) == 1:
-            console.print(f"  {metric}: {values[0][1]}", markup=False)
-        else:
-            console.print(f"  {metric}:", markup=False)
-            for label, value in values:
-                console.print(f"    {label}: {value}", markup=False)
+    pairs = {
+        "Excluded Plugins": "Processed Plugins",
+        "Patch Vulnerabilities": "Legacy Vulnerabilities",
+        "Identified Categories": "Generated Findings",
+        "Matched Plugins": "Affected Hosts",
+    }
+    for report in reports:
+        rows = dict(report.summary_rows)
+        consumed = {"Parsed Plugins"}
+        console.print()
+        console.print(f"  {report.label}", style="bold", markup=False)
+        for metric, value in report.summary_rows:
+            if metric in consumed:
+                continue
+            paired = pairs.get(metric)
+            if paired and paired in rows:
+                if metric == "Excluded Plugins":
+                    text = f"{paired}: {rows[paired]} | {metric}: {value}"
+                else:
+                    text = f"{metric}: {value} | {paired}: {rows[paired]}"
+                consumed.add(paired)
+            else:
+                text = f"{metric}: {value}"
+            console.print(f"    {text}", markup=False)
 
 
 def print_report_completion(output_path: Path, console: Console | None = None) -> None:

@@ -120,6 +120,7 @@ class HtmlReportTests(unittest.TestCase):
             path = Path(directory) / "tls.html"
             generate_report(findings, path, content["title"], grouped=True, show_severity=True)
             report = path.read_text(encoding="utf-8")
+        self.assertIn("<h1>TLS Configuration and Certificate Weaknesses</h1>", report)
         for heading in ("Finding", "Remediation", "Severity", "References"):
             self.assertIn(f"<h2>{heading}</h2>", report)
         for finding in findings:

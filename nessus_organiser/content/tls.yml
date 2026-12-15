@@ -1,4 +1,4 @@
-title: Insecure SSL/TLS Configuration
+title: TLS Configuration and Certificate Weaknesses
 
 introduction: |
   The assessment identified a number of weaknesses affecting the transport
