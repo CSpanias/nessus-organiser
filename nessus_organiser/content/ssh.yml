@@ -27,14 +27,27 @@ terrapin_prefix_truncation:
       client compatibility and secure modern configurations.
 
   commentary: |
-    Multiple remote SSH servers were vulnerable to an Adversary-in-the-Middle
-    (AitM) prefix truncation weakness known as Terrapin. This can allow a
-    remote, AitM attacker to bypass integrity checks and downgrade the
-    connection's security.
+    Multiple SSH services support algorithms affected by Terrapin
+    (CVE-2023-48795), a prefix truncation weakness in the SSH transport
+    protocol. An attacker positioned between an SSH client and server may
+    exploit the connection handshake to remove selected messages, potentially
+    bypassing integrity protections or weakening the negotiated security.
+
+    Exploitation depends on the algorithms negotiated by both endpoints and
+    requires an adversary-in-the-middle position. Strict key exchange (strict
+    KEX) countermeasures address the weakness, so exposure depends on whether
+    the client and server implementations support and use those protections.
 
   solution: |
-    Contact the vendor for an update with the strict key exchange
-    countermeasures or disable the affected algorithms.
+    Update SSH implementations to versions that support strict key exchange
+    (strict KEX) countermeasures. Where an update is not available:
+
+    - Disable the affected algorithms or algorithm combinations identified by
+      the vendor.
+    - Apply the update to both SSH servers and connecting clients where
+      required by the vendor guidance.
+    - Re-scan the service and confirm that strict KEX is negotiated and
+      affected algorithms are no longer available.
 
   references:
     - https://terrapin-attack.com/
@@ -60,22 +73,31 @@ weak_mac_algorithms:
       legacy client software.
 
   commentary: |
-    Various SSH services were found to support weak Message Authentication
-    Code (MAC) algorithms, including MD5-based and truncated (96-bit) MACs.
+    SSH services were found to offer deprecated Message Authentication Code
+    (MAC) algorithms, including MD5-based and truncated 96-bit MACs. MACs
+    protect SSH packets against undetected modification; older hashes and
+    shorter authentication tags provide less margin against forgery and
+    collision attacks.
 
-    These algorithms are considered cryptographically weak and may be
-    susceptible to collision attacks or reduced integrity guarantees. Their
-    use weakens the protection against tampering of SSH session data and may
-    allow an attacker to interfere with or manipulate communications under
-    certain conditions.
-
-    Current best practices recommend the use of strong MAC algorithms such as
-    HMAC-SHA2 family variants, which provide improved resistance against
-    cryptographic attacks.
+    The practical risk depends on which algorithms the client and server
+    negotiate. Modern SSH clients typically prefer stronger alternatives, but
+    retaining weak options can allow them to be selected by legacy or
+    misconfigured clients and reduces the integrity protection available to
+    those sessions. Current implementations provide stronger options,
+    including HMAC-SHA2 variants.
 
   solution: |
-    Contact the vendor or consult product documentation to disable MD5 and
-    96-bit MAC algorithms.
+    Disable deprecated MAC algorithms and configure SSH services to use
+    supported, stronger alternatives. In particular:
+
+    - Remove MD5-based and 96-bit truncated MAC algorithms from server
+      configuration.
+    - Prefer current HMAC-SHA2 variants and supported encrypt-then-MAC
+      algorithms.
+    - Update SSH software and account for legacy clients before removing
+      compatibility options.
+    - Re-scan the service to verify that deprecated MAC algorithms are no
+      longer offered.
 
   references:
     - https://datatracker.ietf.org/doc/html/rfc9142
@@ -104,31 +126,35 @@ weak_key_exchange_algorithms:
       legacy client software.
 
   commentary: |
-    The SSH service was configured to support legacy and cryptographically
-    weak key exchange and message authentication algorithms. Specifically, the
-    server allowed the use of:
+    The SSH service was configured to offer legacy key exchange and
+    message-authentication algorithms, including SHA-1-based Diffie-Hellman
+    groups and MACs. The available Diffie-Hellman groups included:
 
     - Diffie-Hellman groups relying on SHA-1 (e.g. `diffie-hellman-group1-sha1`,
       `diffie-hellman-group14-sha1`, and `diffie-hellman-group-exchange-sha1`)
-    - SHA-1-based message authentication codes
 
-    These algorithms are considered deprecated in modern cryptographic
-    standards due to weaknesses in the SHA-1 hashing algorithm and, in some
-    cases, the use of insufficiently strong key sizes. In particular, certain
-    Diffie-Hellman groups use small moduli (e.g. 1024-bit) or are associated
-    with known attacks such as Logjam, which may allow an attacker to weaken
-    or compromise the confidentiality of SSH sessions under specific
-    conditions.
+    SHA-1 is deprecated for these uses, and some legacy Diffie-Hellman groups
+    use small moduli or are associated with attacks such as Logjam. If a
+    weaker algorithm is negotiated, it can reduce the confidentiality or
+    integrity margin of the session. Exploitation depends on the negotiated
+    algorithms and specific conditions, including client compatibility and
+    an attacker's ability to influence or observe the connection.
 
-    Although stronger algorithms are also supported by the service, the
-    continued availability of legacy options introduces unnecessary risk, as
-    clients may negotiate these weaker algorithms in certain scenarios,
-    particularly when older or misconfigured clients are involved.
+    Stronger algorithms are also supported by the service, but leaving the
+    legacy options enabled allows older or misconfigured clients to negotiate
+    them and unnecessarily expands the cryptographic attack surface.
 
   solution: |
-    Disable legacy SSH algorithms based on SHA-1 and weak Diffie-Hellman
-    groups, and restrict the service to modern, secure cryptographic options
-    via server configuration.
+    Restrict SSH key exchange and message authentication to modern,
+    vendor-supported algorithms. In particular:
+
+    - Disable SHA-1-based key exchange and MAC algorithms.
+    - Remove weak or undersized Diffie-Hellman groups, including groups using
+      1024-bit moduli.
+    - Prefer modern key exchange options supported by current clients and
+      servers.
+    - Re-scan the service and confirm that legacy algorithms are no longer
+      offered.
 
   references:
     - https://datatracker.ietf.org/doc/html/rfc9142
@@ -157,24 +183,28 @@ cbc_mode_ciphers:
       legacy client software.
 
   commentary: |
-    The SSH service was configured to support cipher block chaining (CBC) mode
-    encryption algorithms (e.g. `aes128-cbc` and `aes256-cbc`). These cipher
-    modes are considered weak and deprecated in modern SSH configurations due
-    to their susceptibility to various cryptographic attacks.
+    The SSH service was configured to offer cipher block chaining (CBC)
+    encryption, including algorithms such as `aes128-cbc` and `aes256-cbc`.
+    CBC ciphers are legacy options and have a smaller security margin than
+    modern authenticated-encryption modes. Their protection also depends on
+    separate message authentication, making the combination more sensitive to
+    weak MACs and implementation flaws.
 
-    In particular, CBC-mode ciphers rely on separate message authentication
-    mechanisms and may be vulnerable to plaintext recovery and integrity
-    attacks in certain conditions, especially when combined with weaker
-    message authentication codes or implementation flaws.
-
-    Although more secure cipher modes (e.g. CTR and GCM) were also supported
-    by the service, the continued availability of CBC-based algorithms
-    introduces unnecessary risk, as clients may negotiate these weaker options
-    under specific circumstances.
+    The service also supports stronger cipher modes, but CBC remains available
+    for clients that negotiate it. Removing this compatibility option reduces
+    exposure to legacy cryptographic behavior and simplifies the service's
+    security configuration.
 
   solution: |
-    Disable CBC ciphers and restrict SSH to modern algorithms such as CTR or
-    GCM modes via the server configuration.
+    Disable CBC-mode ciphers and restrict SSH encryption to current,
+    vendor-supported algorithms. In particular:
+
+    - Remove CBC algorithms such as `aes128-cbc` and `aes256-cbc` from the
+      server's allowed cipher list.
+    - Prefer authenticated-encryption modes such as AES-GCM or
+      ChaCha20-Poly1305; use CTR only where required and supported.
+    - Review MAC configuration as part of the cipher hardening change.
+    - Re-scan the service to confirm that CBC ciphers are no longer offered.
 
   references:
     - https://datatracker.ietf.org/doc/html/rfc9142
@@ -201,39 +231,26 @@ weak_algorithms_supported:
       scenario.
 
   commentary: |
-    The SSH service was configured to support weak cryptographic algorithms,
-    specifically the deprecated Arcfour (RC4) stream cipher and/or other
-    obsolete cipher options. These algorithms are no longer considered
-    suitable for protecting sensitive communications due to well-documented
-    cryptographic weaknesses and the availability of significantly stronger
-    alternatives.
+    The SSH service was configured to offer deprecated Arcfour (RC4) and
+    other obsolete cipher algorithms. RC4 has known statistical biases that
+    can weaken confidentiality, and its use is no longer recommended for
+    protecting communications.
 
-    RC4-based ciphers suffer from statistical biases within the keystream
-    generation process, which may allow portions of encrypted data to be
-    recovered under certain conditions. As a result, RFC 4253 advises against
-    their use, and modern SSH implementations have progressively removed
-    support for such algorithms. The continued availability of weak SSH
-    ciphers unnecessarily reduces the overall strength of the service's
-    cryptographic configuration.
-
-    Although modern SSH clients generally prioritise stronger algorithms
-    during negotiation, the presence of deprecated ciphers expands the attack
-    surface and may allow weaker cryptographic protections to be negotiated by
-    legacy clients or under exceptional circumstances.
+    Modern clients generally prefer stronger ciphers when they are available,
+    but leaving deprecated options enabled allows legacy or misconfigured
+    clients to negotiate weaker protection. This is a cryptographic hardening
+    issue even where no practical attack path was demonstrated.
 
   solution: |
-    Disable weak SSH cipher suites and restrict the service to modern
-    cryptographic algorithms supported by current SSH implementations. In
-    addition:
+    Remove obsolete ciphers and restrict SSH to modern algorithms supported by
+    current implementations. In particular:
 
-    - Remove support for Arcfour (RC4) and any other deprecated cipher
-      algorithms.
-    - Restrict SSH to modern ciphers such as ChaCha20-Poly1305, AES-GCM, and
-      AES-CTR.
-    - Ensure SSH software is updated to a current supported version that
-      disables weak cryptographic algorithms by default.
-    - Periodically review SSH cryptographic settings to ensure deprecated
-      algorithms are removed as industry standards evolve.
+    - Disable Arcfour (RC4) and any other deprecated cipher algorithms.
+    - Prefer authenticated-encryption ciphers such as
+      ChaCha20-Poly1305 or AES-GCM.
+    - Update SSH software to a supported version with secure defaults.
+    - Re-scan services and periodically review configured algorithms against
+      current vendor guidance.
 
   references:
     - http://www.openssh.com
@@ -255,16 +272,16 @@ ssh_protocol_v1:
       identified and modern clients default to SSHv2.
 
   commentary: |
-    The remote SSH service is configured to support SSH protocol version 1.
-    SSHv1 is considered deprecated and insecure due to multiple fundamental
-    design weaknesses in its cryptographic implementation.
-
-    These include lack of strong integrity protection, susceptibility to
-    session key recovery attacks, and the use of outdated algorithms. As a
-    result, an attacker may be able to intercept and manipulate communications
-    or recover session keys, compromising the confidentiality and integrity of
-    SSH sessions.
+    The remote service supports SSH protocol version 1 (SSHv1), which is
+    obsolete and has fundamental weaknesses in its protocol and cryptographic
+    design. It lacks protections available in SSHv2 and has been associated
+    with attacks against session keys and the integrity of communications.
 
   solution: |
-    Modern best practice mandates the exclusive use of SSHv2, which provides
-    significantly stronger security guarantees.
+    Disable SSHv1 and require SSHv2 for all server and client connections. In
+    particular:
+
+    - Remove SSHv1 from the server's permitted protocol versions.
+    - Upgrade or replace clients and automation that still require SSHv1.
+    - Verify that SSHv2 is used for connections and re-scan the service to
+      confirm SSHv1 is no longer offered.
