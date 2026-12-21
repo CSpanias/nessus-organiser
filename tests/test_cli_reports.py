@@ -4,17 +4,18 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 from xml.sax.saxutils import escape
+import xml.etree.ElementTree as ET
 
 from nessus_organiser.cli import all_reports
 from nessus_organiser.common.progress import load_scan
-from nessus_organiser.parsing.nessus import load_nessus
+from nessus_organiser.parsing.nessus import load_nessus, parse_report_host
 from rich.console import Console
+from rich.progress import Progress
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,25 +89,46 @@ class CliReportTests(unittest.TestCase):
             self.assertEqual(plain.count("HTML Output"), 1)
             self.assertLess(plain.rindex("Reports complete"), plain.index("Assessment Complete"))
 
-    def test_interactive_scan_progress_reports_real_host_counts(self) -> None:
+    def test_interactive_scan_progress_identifies_files_and_resets_each_row(self) -> None:
         output = io.StringIO()
-        console = Console(file=output, force_terminal=True, width=100)
+        console = Console(file=output, force_terminal=True, width=180)
+        progress_instances = []
 
-        def fake_load(path, on_progress):
-            on_progress(0, 2)
-            time.sleep(0.15)
-            on_progress(1, 2)
-            time.sleep(0.15)
-            on_progress(2, 2)
+        def make_progress(*args, **kwargs):
+            progress = Progress(*args, **kwargs)
+            progress_instances.append(progress)
+            return progress
+
+        def fake_load(path, on_progress, exclude_ips, on_host):
+            progress = progress_instances[-1]
+            row = progress.tasks[-1]
+            self.assertIn(str(path), row.description)
+            self.assertEqual(row.fields["status"], "Parsing")
+            self.assertEqual(row.completed, 0)
+            self.assertIsNone(row.total)
+            if len(progress_instances) > 1:
+                self.assertIn("Done", progress_instances[-2].tasks[0].fields["status"])
+            on_progress(0, 2000)
+            on_host(1)
+            on_progress(1000, 2000)
+            progress.refresh()
+            on_host(2)
+            on_progress(2000, 2000)
             return []
 
         with patch("nessus_organiser.common.progress.Console", return_value=console), \
+             patch("nessus_organiser.common.progress.Progress", side_effect=make_progress), \
              patch("nessus_organiser.common.progress.load_nessus", side_effect=fake_load):
-            self.assertEqual(load_scan(Path("scan.nessus")), [])
-        self.assertIn("Processing hosts", output.getvalue())
-        self.assertIn("1/2", output.getvalue())
+            self.assertEqual(load_scan([Path("first.nessus"), Path("second.nessus")]), [])
+        rendered = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", output.getvalue())
+        for label in ("(1/2) first.nessus", "(2/2) second.nessus", "ETA", "50%", "2 hosts"):
+            self.assertIn(label, rendered)
+        self.assertEqual(len(progress_instances), 2)
+        self.assertTrue(all(
+            "Done" in progress.tasks[0].fields["status"] for progress in progress_instances
+        ))
 
-    def test_parser_reports_host_progress(self) -> None:
+    def test_parser_reports_bytes_and_completed_hosts(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             scan = Path(directory) / "scan.nessus"
             scan.write_text(
@@ -115,8 +137,92 @@ class CliReportTests(unittest.TestCase):
                 encoding="utf-8",
             )
             updates = []
-            self.assertEqual(load_nessus(scan, on_progress=lambda done, total: updates.append((done, total))), [])
-            self.assertEqual(updates, [(0, 2), (1, 2), (2, 2)])
+            hosts = []
+            self.assertEqual(load_nessus(
+                scan, on_progress=lambda done, total: updates.append((done, total)),
+                on_host=hosts.append,
+            ), [])
+            size = scan.stat().st_size
+            self.assertEqual(updates, [(0, size), (size, size)])
+            self.assertEqual(hosts, [1, 2])
+
+    def test_streaming_parser_matches_full_tree_and_starts_before_eof(self) -> None:
+        root = ET.fromstring(scan_xml(include_ntp=True))
+        template = root.find("./Report/ReportHost")
+        # Include rich fields, multibyte text and metadata after the findings.
+        item = template.find("ReportItem")
+        for tag, text in (
+            ("plugin_output", "Evidence & caf\u00e9 " * 200),
+            ("description", "A description"), ("synopsis", "A synopsis"),
+            ("solution", "A solution"), ("cve", "CVE-2026-1234"),
+            ("cvss_base_score", "5.0"), ("cvss3_base_score", "invalid"),
+            ("mskb", "123"), ("msft", "MS00-001"),
+            ("patch_publication_date", "2026/01/01"),
+            ("unsupported_by_vendor", "true"),
+        ):
+            ET.SubElement(item, tag).text = text
+        properties = ET.SubElement(template, "HostProperties")
+        ET.SubElement(properties, "tag", name="host-ip").text = "192.0.2.10"
+        report = root.find("Report")
+        for index in range(50):
+            duplicate = ET.fromstring(ET.tostring(template))
+            duplicate.set("name", f"host-{index}")
+            duplicate.find("./HostProperties/tag").text = "192.0.2.20"
+            report.append(duplicate)
+        excluded = ["192.0.2.10"]
+        expected = [
+            finding for host in report.findall("ReportHost")[1:]
+            for finding in parse_report_host(host, host.get("name", ""))
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "stream.nessus"
+            path.write_bytes(ET.tostring(root, encoding="utf-16"))
+            updates = []
+            when_parsed = []
+
+            def parse_host(report_host, host):
+                when_parsed.append(updates[-1][0])
+                return parse_report_host(report_host, host)
+
+            with patch(
+                "nessus_organiser.parsing.nessus.parse_report_host", side_effect=parse_host
+            ):
+                actual = load_nessus(
+                    path, exclude_ips=excluded,
+                    on_progress=lambda done, total: updates.append((done, total)),
+                )
+            size = path.stat().st_size
+        self.assertEqual(actual, expected)
+        self.assertLess(when_parsed[0], size - 64 * 1024)
+        self.assertEqual(updates[0], (0, size))
+        self.assertEqual(updates[-1], (size, size))
+        self.assertGreater(len(updates), 2)
+        self.assertEqual(
+            [done for done, _ in updates], sorted(done for done, _ in updates)
+        )
+
+    def test_malformed_scan_is_failed_not_done_after_previous_file_succeeds(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first.nessus"
+            second = Path(directory) / "second.nessus"
+            first.write_text(scan_xml(), encoding="utf-8")
+            second.write_text(scan_xml()[:-10], encoding="utf-8")
+            output = io.StringIO()
+            console = Console(file=output, force_terminal=True, width=180)
+            progress_instances = []
+
+            def make_progress(*args, **kwargs):
+                progress = Progress(*args, **kwargs)
+                progress_instances.append(progress)
+                return progress
+
+            with patch("nessus_organiser.common.progress.Console", return_value=console), \
+                    patch("nessus_organiser.common.progress.Progress", side_effect=make_progress):
+                with self.assertRaises(ET.ParseError):
+                    load_scan([first, second])
+            self.assertIn("Done", progress_instances[0].tasks[0].fields["status"])
+            self.assertIn("Failed", progress_instances[1].tasks[0].fields["status"])
+            self.assertNotIn("Done", progress_instances[1].tasks[0].fields["status"])
 
     def test_parser_excludes_hosts_by_report_host_name_or_host_ip(self) -> None:
         xml = (

@@ -33,6 +33,7 @@ def load_nessus(
     path: Path,
     on_progress: Callable[[int, int], None] | None = None,
     exclude_ips: Collection[str] | None = None,
+    on_host: Callable[[int], None] | None = None,
 ) -> list[PluginFinding]:
     """
     Parse a Nessus XML file.
@@ -43,6 +44,14 @@ def load_nessus(
 
         exclude_ips:
             IP addresses whose hosts should be omitted from the parsed findings.
+
+        on_progress:
+            Called with bytes parsed and total file bytes, starting at zero.
+            Reaching the byte total is not a successful-parse notification:
+            final XML validation must still succeed.
+
+        on_host:
+            Called with the number of completed hosts, including excluded hosts.
 
     Returns:
         A list of PluginFinding objects extracted from
@@ -59,25 +68,44 @@ def load_nessus(
     findings: list[PluginFinding] = []
     excluded_ips = {str(ip_address(value)) for value in (exclude_ips or ())}
 
-    tree = ET.parse(path)
-    root = tree.getroot()
-
-    report_hosts = root.findall(".//ReportHost")
-    if on_progress:
-        on_progress(0, len(report_hosts))
-    for index, report_host in enumerate(report_hosts, 1):
-
-        host = report_host.attrib.get("name", "")
-
-        if not _is_excluded_host(report_host, host, excluded_ips):
-            findings.extend(
-                parse_report_host(
-                    report_host=report_host,
-                    host=host,
-                )
-            )
+    parser = ET.XMLPullParser(events=("start", "end"))
+    stack: list[ET.Element] = []
+    host_depth = 0
+    host_count = 0
+    completed = 0
+    with path.open("rb") as source:
+        total = path.stat().st_size
         if on_progress:
-            on_progress(index, len(report_hosts))
+            on_progress(0, total)
+        while chunk := source.read(64 * 1024):
+            parser.feed(chunk)
+            for event, element in parser.read_events():
+                if event == "start":
+                    stack.append(element)
+                    if element.tag == "ReportHost":
+                        host_depth += 1
+                    continue
+                if element.tag == "ReportHost":
+                    host = element.attrib.get("name", "")
+                    if not _is_excluded_host(element, host, excluded_ips):
+                        findings.extend(
+                            parse_report_host(report_host=element, host=host)
+                        )
+                    host_count += 1
+                    host_depth -= 1
+                    if on_host:
+                        on_host(host_count)
+                if not host_depth:
+                    # Preserve a host until its end tag, but release all other
+                    # completed XML immediately, including large scan policies.
+                    if len(stack) > 1:
+                        stack[-2].remove(element)
+                    element.clear()
+                stack.pop()
+            completed += len(chunk)
+            if on_progress:
+                on_progress(completed, total)
+        parser.close()
 
     return findings
 

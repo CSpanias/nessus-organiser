@@ -43,6 +43,19 @@ uv tool upgrade nessus-organiser
 - Generate technical commentary and remediation guidance
 - Produce consultant-ready HTML reports with copyable Markdown
 
+Report commands parse XML incrementally, releasing completed hosts and policy
+elements instead of retaining the entire XML document. Parsed findings are still
+kept in memory for analysis, so very large scans can still require substantial
+RAM, especially when an individual host is unusually large.
+
+Each input gets its own progress row showing the file number/path, bytes parsed,
+percentage, estimated remaining time, elapsed time, and completed host count.
+The byte-based ETA is approximate and appears once enough samples are available;
+it estimates parsing, not the subsequent analysis/report-generation work.
+After parsing, a `Merging` stage applies cross-file deduplication before the row
+receives a completion checkmark. Completed rows remain visible as the next file
+starts. As before, progress displays are suppressed in non-interactive output.
+
 ### Splitting Large Scans
 
 ```powershell
