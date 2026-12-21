@@ -7,6 +7,7 @@ Application entry point.
 import argparse
 import ipaddress
 import sys
+import xml.etree.ElementTree as ET
 
 from pathlib import Path
 from textwrap import dedent
@@ -14,6 +15,7 @@ from textwrap import dedent
 from rich_argparse import RawDescriptionRichHelpFormatter
 
 from nessus_organiser.cli import all_reports
+from nessus_organiser.cli import split
 from nessus_organiser.cli.closure import run as run_closure
 from nessus_organiser.cli.patching import run as run_patching
 from nessus_organiser.cli.plugins import run as run_plugins
@@ -73,7 +75,7 @@ def main() -> None:
         prog="nessus-organiser",
         description=(
             "Generate TLS, Patch Management, SSH and closure review reports "
-            "from Nessus (.nessus) scan files."
+            "from Nessus (.nessus) scan files, or split scans for upload."
         ),
         formatter_class=CustomFormatter,
     )
@@ -87,6 +89,21 @@ def main() -> None:
     )
 
     subparsers = parser.add_subparsers(dest="command")
+
+    split_parser = subparsers.add_parser(
+        "split",
+        help="Split a Nessus scan into size-bounded upload files.",
+        formatter_class=CustomFormatter,
+    )
+    split_parser.add_argument("nessus_file", nargs=1, type=Path, help="Nessus scan to split.")
+    split_parser.add_argument(
+        "--size", type=split.size_limit, default="150", metavar="MB",
+        help="Decimal MB limit; reserves 1%% up to one MB as an upload safety margin.",
+    )
+    split_parser.add_argument(
+        "-o", "--output-dir", type=Path,
+        help="New output directory (default: <input-stem>_split beside the input).",
+    )
 
     #---------------------------------------------------------------------------
     # All modules
@@ -263,6 +280,13 @@ def main() -> None:
         if not path.is_file():
             parser.error(f"Nessus input file not found or not a file: {path}")
     nessus_file = args.nessus_file[0] if len(args.nessus_file) == 1 else args.nessus_file
+
+    if args.command == "split":
+        try:
+            split.run(args.nessus_file[0], args.output_dir, args.size)
+        except (OSError, ValueError, ET.ParseError) as error:
+            parser.error(str(error))
+        return
 
     match args.command:
 

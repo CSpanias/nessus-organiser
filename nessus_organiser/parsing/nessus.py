@@ -4,9 +4,9 @@ nessus_organiser.parsing.nessus
 Parse Nessus XML files and convert ReportItem elements into normalised
 PluginFinding objects.
 
-This module is the only component responsible for interacting with Nessus XML
-structures. Downstream modules should consume PluginFinding objects and avoid
-parsing XML directly.
+This module normalises Nessus XML for reporting; parsing.split preserves XML
+when splitting scans. Downstream report modules should consume PluginFinding
+objects and avoid parsing XML directly.
 """
 
 from collections.abc import Callable, Collection

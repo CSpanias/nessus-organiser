@@ -43,6 +43,35 @@ uv tool upgrade nessus-organiser
 - Generate technical commentary and remediation guidance
 - Produce consultant-ready HTML reports with copyable Markdown
 
+### Splitting Large Scans
+
+```powershell
+nessus-organiser split scan.nessus --size 150
+nessus-organiser split scan.nessus --size 100 --output-dir .\upload-chunks
+```
+
+`split` creates standalone `.nessus` chunks for upload-limited reporting platforms.
+The default size is 150 decimal MB. A safety margin of one percent, capped at one
+MB, is reserved, so `--size 150` produces files no larger than 149,000,000 bytes,
+including all XML and repeated policy/host metadata.
+
+Complete hosts stay together when possible. Larger hosts are split between
+findings, preserving every finding and repeating their full host metadata.
+Root/report attributes and scan policy are retained. The input is parsed
+incrementally; memory depends on the header and largest host, not the whole scan.
+Split-host findings are spooled to disk rather than collected as byte lists.
+
+Outputs are named `<input-stem>_part_0001.nessus`, etc., in a new
+`<input-stem>_split` directory beside the input, or in `--output-dir`. Existing
+output directories are never overwritten. The destination's parent must exist.
+Temporary files are staged beside the destination, requiring space for all chunks
+and working buffers. Outputs appear only after the entire scan succeeds.
+
+If the header, host metadata, or a single finding cannot fit, splitting fails
+explicitly without publishing partial results. Malformed XML, empty reports,
+non-Nessus inputs, and unsupported structures (multiple reports or root elements
+after the report) also fail explicitly. The source file is never modified.
+
 ### TLS Reviews
 
 - Identify TLS-related vulnerabilities
