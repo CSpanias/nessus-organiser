@@ -39,6 +39,7 @@ def load_scan(
     for index, scan_path in enumerate(paths, 1):
         label = f"({index}/{len(paths)}) {scan_path}"
         if console.is_terminal:
+            console.print()
             console.print(label, markup=False)
         with Progress(
             SpinnerColumn(finished_text=" "),

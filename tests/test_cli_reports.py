@@ -123,6 +123,8 @@ class CliReportTests(unittest.TestCase):
         rendered = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", output.getvalue())
         for label in ("(1/2) first.nessus", "(2/2) second.nessus", "ETA", "50%", "2 hosts"):
             self.assertIn(label, rendered)
+        for label in ("(1/2) first.nessus", "(2/2) second.nessus"):
+            self.assertRegex(rendered, rf"(?:^|\n)\s*\n{re.escape(label)}")
         self.assertEqual(len(progress_instances), 2)
         self.assertTrue(all(
             "Done" in progress.tasks[0].fields["status"] for progress in progress_instances
