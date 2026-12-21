@@ -1,4 +1,4 @@
-title: Secure Shell (SSH) Misconfigurations
+title: Secure Shell (SSH) Weaknesses
 
 introduction: |
   The following findings relate to SSH cryptographic hardening controls.

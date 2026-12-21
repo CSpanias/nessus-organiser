@@ -388,7 +388,7 @@ class CliReportTests(unittest.TestCase):
             self.assertEqual(len(panels), 5)
             tls, patching, ssh, report = panels[1:]
             self.assertIn("<h2>TLS Configuration and Certificate Weaknesses</h2>", tls)
-            self.assertIn("<h2>Secure Shell (SSH) Misconfigurations</h2>", ssh)
+            self.assertIn("<h2>Secure Shell (SSH) Weaknesses</h2>", ssh)
             self.assertIn('<section class="panel"><h2>Severity</h2>', ssh)
             tls_remediation = tls.split('<section class="panel"><h2>Remediation</h2>', 1)[1].split("</section>", 1)[0]
             self.assertIn("Strengthen TLS configurations across affected services", tls_remediation)
@@ -775,7 +775,7 @@ class CliReportTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             report = self.only_report(base, "ssh-review").read_text(encoding="utf-8")
-            self.assertIn("<h1>Secure Shell (SSH) Misconfigurations</h1>", report)
+            self.assertIn("<h1>Secure Shell (SSH) Weaknesses</h1>", report)
             for section in ("report", "finding", "remediation"):
                 self.assertIn(f'aria-label="Copy {section} Markdown"', report)
             self.assertIn("<h3>References</h3>", report)
