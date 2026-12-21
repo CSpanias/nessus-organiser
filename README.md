@@ -17,11 +17,27 @@ Currently supported report types include:
 
 ## Installation
 
-```bash
-# Install UV
-curl -LsSf https://astral.sh/uv/install.sh | sh
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) for your
+platform:
 
-# Install nessus-organiser via UV
+**Windows (PowerShell)**
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+**Linux and macOS**
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+If `uv` is not recognised after installation, restart your terminal.
+
+Then install, verify, and update the tool:
+
+```sh
+# Install nessus-organiser via uv
 uv tool install git+https://github.com/CSpanias/nessus-organiser
 
 # Verify installation
