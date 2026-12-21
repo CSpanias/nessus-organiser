@@ -6,11 +6,24 @@ from pathlib import Path
 
 from rich.console import Console
 from rich.progress import (
-    BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TaskProgressColumn,
-    TextColumn, TimeRemainingColumn,
+    BarColumn, DownloadColumn, MofNCompleteColumn, Progress, ProgressColumn,
+    SpinnerColumn, Task, TaskProgressColumn, TextColumn, TimeRemainingColumn,
 )
+from rich.text import Text
 
 from nessus_organiser.parsing.split import split_nessus
+
+
+class SplitProgressColumn(ProgressColumn):
+    def __init__(self) -> None:
+        super().__init__()
+        self.bytes = DownloadColumn()
+        self.hosts = MofNCompleteColumn()
+
+    def render(self, task: Task) -> Text:
+        if task.fields["counting"]:
+            return self.bytes.render(task)
+        return self.hosts.render(task)
 
 
 def size_limit(value: str) -> int:
@@ -31,30 +44,35 @@ def size_limit(value: str) -> int:
 def run(source: Path, output_dir: Path | None, max_bytes: int) -> None:
     destination = output_dir or source.with_name(f"{source.stem}_split")
     console = Console()
+    if console.is_terminal:
+        console.print(f"Splitting {source}...", markup=False, highlight=False)
+        console.print()
     with Progress(
         SpinnerColumn(),
         TextColumn("[progress.description]{task.description}"),
         BarColumn(),
         TaskProgressColumn(),
-        MofNCompleteColumn(),
+        SplitProgressColumn(),
         TextColumn("ETA"),
         TimeRemainingColumn(),
         console=console,
         transient=True,
         disable=not console.is_terminal,
     ) as progress:
-        task = progress.add_task("Counting hosts...", total=None)
+        task = progress.add_task("Counting hosts...", total=None, counting=True)
         progress.refresh()
 
         def update_count(completed: int, total: int, hosts: int) -> None:
             progress.update(
                 task, completed=completed, total=total,
-                description=f"Counting hosts: {hosts:,} found (bytes)",
+                description=f"Counting hosts: {hosts:,} found",
                 refresh=completed == 0,
             )
 
         def set_total(hosts: int) -> None:
-            progress.reset(task, total=hosts, description="Splitting hosts")
+            progress.reset(
+                task, total=hosts, description="Splitting hosts", counting=False
+            )
             progress.refresh()
 
         def update(hosts: int) -> None:

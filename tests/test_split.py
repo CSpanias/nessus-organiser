@@ -206,12 +206,25 @@ class SplitTests(unittest.TestCase):
             split_cli.run(self.source, self.destination, 1100)
 
         text = output.getvalue()
+        self.assertIn(f"Splitting {self.source}...\n\n", text)
         self.assertIn("Counting hosts:", text)
         self.assertIn("Splitting hosts", text)
         self.assertIn("2/2", text)
         self.assertIn("100%", text)
         task = instances[0].tasks[0]
         self.assertEqual((task.total, task.completed), (2, 2))
+        self.assertFalse(task.fields["counting"])
+
+    def test_counting_progress_uses_file_size_units(self) -> None:
+        column = split_cli.SplitProgressColumn()
+        progress = Progress(column, disable=True)
+        task_id = progress.add_task("Counting", total=500_000_000, counting=True)
+        progress.update(task_id, completed=250_000_000)
+        self.assertEqual(column.render(progress.tasks[0]).plain, "250.0/500.0 MB")
+        progress.reset(task_id, total=7_400_000_000, completed=2_900_000_000, counting=True)
+        self.assertEqual(column.render(progress.tasks[0]).plain, "2.9/7.4 GB")
+        progress.reset(task_id, total=3000, completed=1500, counting=False)
+        self.assertEqual(column.render(progress.tasks[0]).plain, "1500/3000")
 
     def test_counting_failure_and_changed_count_do_not_publish(self) -> None:
         self.write(scan(host("a"))[:-10])
