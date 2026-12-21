@@ -2,10 +2,12 @@
 
 from collections.abc import Callable, Iterable
 from contextlib import ExitStack
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import BinaryIO
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
 
 def _tags(element: ET.Element) -> tuple[bytes, bytes]:
@@ -15,11 +17,49 @@ def _tags(element: ET.Element) -> tuple[bytes, bytes]:
     return opening + b">", closing
 
 
+def _count_hosts(
+    source: Path,
+    on_progress: Callable[[int, int, int], None] | None = None,
+) -> int:
+    parser = expat.ParserCreate(namespace_separator="}")
+    stack: list[str] = []
+    count = 0
+    completed = 0
+
+    def start(name: str, attributes: dict[str, str]) -> None:
+        stack.append(name)
+
+    def end(name: str) -> None:
+        nonlocal count
+        if stack == ["NessusClientData_v2", "Report", "ReportHost"]:
+            count += 1
+        stack.pop()
+
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    with source.open("rb") as input_file:
+        total = os.fstat(input_file.fileno()).st_size
+        if on_progress:
+            on_progress(0, total, 0)
+        try:
+            while chunk := input_file.read(64 * 1024):
+                parser.Parse(chunk, False)
+                completed += len(chunk)
+                if on_progress:
+                    on_progress(completed, total, count)
+            parser.Parse(b"", True)
+        except expat.ExpatError as error:
+            raise ET.ParseError(str(error)) from error
+    return count
+
+
 def split_nessus(
     source: Path,
     output_dir: Path,
     max_bytes: int,
     on_host: Callable[[int], None] | None = None,
+    on_count_progress: Callable[[int, int, int], None] | None = None,
+    on_host_total: Callable[[int], None] | None = None,
 ) -> list[Path]:
     """Write size-bounded chunks, preserving findings and host metadata.
 
@@ -28,6 +68,7 @@ def split_nessus(
     Oversized hosts are split only between ReportItems, repeating their metadata.
     Outputs are staged beside output_dir and published only after successful
     parsing and validation. An existing output directory is never overwritten.
+    If count callbacks are supplied, a preliminary streaming pass counts hosts.
     """
     if max_bytes <= 0:
         raise ValueError("The size limit must be positive.")
@@ -35,6 +76,12 @@ def split_nessus(
         raise FileExistsError(f"Output directory already exists: {output_dir}")
     if not output_dir.parent.is_dir():
         raise FileNotFoundError(f"Output parent directory not found: {output_dir.parent}")
+
+    expected_hosts = None
+    if on_count_progress or on_host_total:
+        expected_hosts = _count_hosts(source, on_count_progress)
+        if expected_hosts and on_host_total:
+            on_host_total(expected_hosts)
 
     header_parts = [b'<?xml version="1.0" encoding="utf-8"?>\n']
     header = b""
@@ -171,6 +218,8 @@ def split_nessus(
                 raise ValueError("The Nessus document contains no Report.")
             if not host_count:
                 raise ValueError("The Nessus report contains no hosts.")
+            if expected_hosts is not None and host_count != expected_hosts:
+                raise ValueError("The host count changed during splitting; retry with a stable input file.")
             flush()
         staging.rename(output_dir)
     return [output_dir / name for name in names]

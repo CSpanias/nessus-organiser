@@ -80,6 +80,10 @@ output directories are never overwritten. The destination's parent must exist.
 Temporary files are staged beside the destination, requiring space for all chunks
 and working buffers. Outputs appear only after the entire scan succeeds.
 
+The command first reads the scan to count hosts, showing byte-based progress.
+It then reads the scan again to split it, showing hosts completed, percentage,
+and an approximate ETA. Host sizes vary, so the splitting ETA may change.
+
 If the header, host metadata, or a single finding cannot fit, splitting fails
 explicitly without publishing partial results. Malformed XML, empty reports,
 non-Nessus inputs, and unsupported structures (multiple reports or root elements

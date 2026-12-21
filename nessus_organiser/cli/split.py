@@ -5,8 +5,11 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from rich.console import Console
+from rich.progress import (
+    BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TaskProgressColumn,
+    TextColumn, TimeRemainingColumn,
+)
 
-from nessus_organiser.common.progress import report_progress
 from nessus_organiser.parsing.split import split_nessus
 
 
@@ -27,13 +30,39 @@ def size_limit(value: str) -> int:
 
 def run(source: Path, output_dir: Path | None, max_bytes: int) -> None:
     destination = output_dir or source.with_name(f"{source.stem}_split")
-    with report_progress() as progress:
-        task = progress.add_task("Splitting Nessus scan...", total=None)
+    console = Console()
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TaskProgressColumn(),
+        MofNCompleteColumn(),
+        TextColumn("ETA"),
+        TimeRemainingColumn(),
+        console=console,
+        transient=True,
+        disable=not console.is_terminal,
+    ) as progress:
+        task = progress.add_task("Counting hosts...", total=None)
+        progress.refresh()
+
+        def update_count(completed: int, total: int, hosts: int) -> None:
+            progress.update(
+                task, completed=completed, total=total,
+                description=f"Counting hosts: {hosts:,} found (bytes)",
+                refresh=completed == 0,
+            )
+
+        def set_total(hosts: int) -> None:
+            progress.reset(task, total=hosts, description="Splitting hosts")
+            progress.refresh()
 
         def update(hosts: int) -> None:
-            progress.update(task, description=f"Splitting Nessus scan: {hosts} hosts")
+            progress.update(task, completed=hosts)
 
-        paths = split_nessus(source, destination, max_bytes, on_host=update)
-    console = Console()
+        paths = split_nessus(
+            source, destination, max_bytes, on_host=update,
+            on_count_progress=update_count, on_host_total=set_total,
+        )
     console.print(f"Created {len(paths)} chunk(s) in {destination.resolve()}", markup=False)
     console.print(f"Maximum chunk size: {max_bytes:,} bytes (safety margin included).")

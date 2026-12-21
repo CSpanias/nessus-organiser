@@ -8,7 +8,10 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from nessus_organiser.cli.main import main
+from nessus_organiser.cli import split as split_cli
 from nessus_organiser.parsing.split import split_nessus
+from rich.console import Console
+from rich.progress import Progress
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -163,6 +166,89 @@ class SplitTests(unittest.TestCase):
         paths = list(self.destination.glob("*.nessus"))
         self.assertGreater(len(paths), 1)
         self.assertTrue(all(path.stat().st_size <= 1188 for path in paths))
+
+    def test_counting_pass_and_splitting_report_real_progress(self) -> None:
+        self.write(scan(host("a") + host("b")).replace(
+            "<Policy>", '<Policy><ReportHost name="not-a-host"/><!-- <ReportHost/> -->'
+        ).replace(
+            '<plugin_output>', '<plugin_output>&lt;ReportHost&gt;'
+        ))
+        events = []
+        size = self.source.stat().st_size
+        paths = split_nessus(
+            self.source, self.destination, 1100,
+            on_count_progress=lambda done, total, found: events.append(
+                ("count", done, total, found)
+            ),
+            on_host_total=lambda total: events.append(("total", total)),
+            on_host=lambda done: events.append(("split", done)),
+        )
+        self.assertEqual(events[0], ("count", 0, size, 0))
+        self.assertEqual(events[-4:], [
+            ("count", size, size, 2), ("total", 2), ("split", 1), ("split", 2)
+        ])
+        self.assertTrue(paths)
+        self.assertTrue(all(path.stat().st_size <= 1100 for path in paths))
+
+    def test_cli_progress_switches_from_bytes_to_host_total(self) -> None:
+        self.write(scan(host("a") + host("b")))
+        output = io.StringIO()
+        console = Console(file=output, force_terminal=True, width=160)
+        instances = []
+
+        def make_progress(*args, **kwargs):
+            progress = Progress(*args, **kwargs)
+            instances.append(progress)
+            return progress
+
+        with patch.object(split_cli, "Console", return_value=console), \
+                patch.object(split_cli, "Progress", side_effect=make_progress):
+            split_cli.run(self.source, self.destination, 1100)
+
+        text = output.getvalue()
+        self.assertIn("Counting hosts:", text)
+        self.assertIn("Splitting hosts", text)
+        self.assertIn("2/2", text)
+        self.assertIn("100%", text)
+        task = instances[0].tasks[0]
+        self.assertEqual((task.total, task.completed), (2, 2))
+
+    def test_counting_failure_and_changed_count_do_not_publish(self) -> None:
+        self.write(scan(host("a"))[:-10])
+        with self.assertRaises(ET.ParseError):
+            split_nessus(self.source, self.destination, 1100, on_host_total=lambda _: None)
+        self.assertFalse(self.destination.exists())
+        self.assertFalse(list(self.base.glob(".nessus-split-*")))
+
+        self.write(scan(host("a")))
+        with patch("nessus_organiser.parsing.split._count_hosts", return_value=2):
+            with self.assertRaisesRegex(ValueError, "host count changed"):
+                split_nessus(
+                    self.source, self.destination, 1100, on_host_total=lambda _: None
+                )
+        self.assertFalse(self.destination.exists())
+        self.assertFalse(list(self.base.glob(".nessus-split-*")))
+
+    def test_counting_handles_utf16_xml(self) -> None:
+        self.source.write_bytes(scan(host("a") + host("b")).encode("utf-16"))
+        totals = []
+        paths = split_nessus(
+            self.source, self.destination, 1100, on_host_total=totals.append
+        )
+        self.assertEqual(totals, [2])
+        self.assertEqual(
+            sum(len(ET.parse(path).findall(".//ReportItem")) for path in paths), 6
+        )
+
+    def test_existing_destination_rejected_before_counting(self) -> None:
+        self.write(scan(host("a")))
+        self.destination.mkdir()
+        with patch("nessus_organiser.parsing.split._count_hosts") as count:
+            with self.assertRaises(FileExistsError):
+                split_nessus(
+                    self.source, self.destination, 1100, on_host_total=lambda _: None
+                )
+        count.assert_not_called()
 
 
 if __name__ == "__main__":
