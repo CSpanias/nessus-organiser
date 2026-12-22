@@ -85,6 +85,9 @@ class CliReportTests(unittest.TestCase):
                 rendered, r"\r\x1b\[2K\n[^\r\n]*\r\x1b\[2KReports complete"
             )
             plain = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", rendered)
+            self.assertRegex(
+                plain, r"✓ Done[^\r\n]*\n[ \t]*\n\r?Analysing TLS findings"
+            )
             self.assertRegex(plain, r"Reports complete[^\r\n]*100% 4/4")
             self.assertEqual(plain.count("HTML Output"), 1)
             self.assertLess(plain.rindex("Reports complete"), plain.index("Assessment Complete"))

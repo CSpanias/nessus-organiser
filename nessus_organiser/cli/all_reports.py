@@ -51,7 +51,10 @@ def run(
     timestamp = datetime.now()
     plugin_findings = load_scan(nessus_file, exclude_ips=exclude_ips)
     reports: list[AnalysisReport] = []
-    with report_progress(transient=False, spinner=False) as progress:
+    progress = report_progress(transient=False, spinner=False)
+    if progress.console.is_terminal:
+        progress.console.print()
+    with progress:
         task = progress.add_task("Analysing TLS findings...", total=4)
         console = progress.console if progress.console.is_terminal else None
         report = tls.analyse(plugin_findings, scope)
