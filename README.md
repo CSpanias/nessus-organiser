@@ -110,6 +110,7 @@ after the report) also fail explicitly. The source file is never modified.
 - Identify TLS-related vulnerabilities
 - Consolidate related findings into root-cause observations
 - Group findings, remediation and severity guidance into copyable sections
+- Order findings by severity, with SSL before TLS for equally rated findings
 - List the associated Nessus plugin IDs under each severity heading
 - Copy each severity finding's plugin IDs or justification separately
 - Include TLS references in the remediation section
@@ -175,7 +176,7 @@ are matched or excluded explicitly rather than an exhaustive list.
 
 | Category | Plugin IDs |
 |----------|------------|
-| Deprecated SSL Support | 20007, 78447, 78479, 89058 |
+| Deprecated SSL Support | 20007, 78447, 78479, 89058, 132676 |
 | Deprecated TLS Support | 104743, 157288, 42880 |
 | Weak Cipher Suites | 26928, 65821, 42873, 81606, 51893 |
 | Invalid Certificate Configuration | 51192, 57582, 45410, 45411, 15901, 56284 |

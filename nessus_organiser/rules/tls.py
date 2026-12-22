@@ -13,6 +13,7 @@ TLS_CATEGORIES = {
             "78447",
             "78479",
             "89058",
+            "132676",
         }
     },
 
@@ -78,6 +79,7 @@ TLS_EVIDENCE = {
     "78447": "SSL 3.0 support",
     "78479": "SSL 3.0 support",
     "89058": "SSL 2.0 support",
+    "132676": "SSL 2.0 support",
 
     # TLS
     "42880": "TLS 1.0 insecure renegotiation support",

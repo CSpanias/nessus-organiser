@@ -66,6 +66,9 @@ deprecated_ssl_support:
     Disable support for deprecated SSL protocols on all affected services and 
     restrict communications to modern TLS protocol versions, preferably TLS 1.2 
     or TLS 1.3. In addition:
+
+      - For services that only support legacy protocols, enable modern TLS before
+        disabling legacy protocols to avoid disrupting access.
       
       - Review all externally and internally exposed services for legacy 
         protocol support.

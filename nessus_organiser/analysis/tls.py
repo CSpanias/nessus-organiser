@@ -8,6 +8,9 @@ consultant-facing findings.
 from nessus_organiser.models.finding import Finding
 
 
+SEVERITY_ORDER = ("Informational", "Low", "Medium", "High", "Critical")
+
+
 def analyse_tls_finding(
     finding: Finding,
     scope: str,
@@ -47,9 +50,8 @@ def analyse_tls_finding(
             if plugin.plugin_id == "51893"
         ]
         if resumption_severities:
-            severity_order = ("Informational", "Low", "Medium", "High", "Critical")
             finding.severity = max(
-                [finding.severity, *resumption_severities], key=severity_order.index
+                [finding.severity, *resumption_severities], key=SEVERITY_ORDER.index
             )
     if scope == "internal":
         definition = content[finding.category]

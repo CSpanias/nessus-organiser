@@ -9,7 +9,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-from nessus_organiser.analysis.tls import analyse_tls_finding
+from nessus_organiser.analysis.tls import SEVERITY_ORDER, analyse_tls_finding
 from nessus_organiser.common.counting import (
     count_analysed_plugins,
     count_categories,
@@ -20,6 +20,7 @@ from nessus_organiser.content.loader import load_tls_content
 from nessus_organiser.findings.factory import build_findings
 from nessus_organiser.organising.tls import organise_tls, build_evidence
 from nessus_organiser.models.plugin import PluginFinding
+from nessus_organiser.rules.tls import TLS_CATEGORIES
 from nessus_organiser.reporting import (
     AnalysisReport, generate_analysis_report, print_report_completion, print_report_summary,
 )
@@ -86,6 +87,10 @@ def analyse(plugin_findings: list[PluginFinding], scope: str) -> AnalysisReport 
         )
         for finding in report_findings
     ]
+    category_order = {category: index for index, category in enumerate(TLS_CATEGORIES)}
+    report_findings.sort(key=lambda finding: (
+        -SEVERITY_ORDER.index(finding.severity), category_order[finding.category]
+    ))
 
     identified_categories = count_categories(grouped_findings)
 

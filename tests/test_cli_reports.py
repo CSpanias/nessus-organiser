@@ -756,6 +756,36 @@ class CliReportTests(unittest.TestCase):
                     self.assertNotIn("Output Directory", result.stdout)
                     self.assertNotIn("Output File", result.stdout)
 
+    def test_sslv2_only_plugin_in_standalone_and_combined_tls_reports(self) -> None:
+        for command, name, scope, severity in (
+            ("tls", "tls-review", "internal", "Informational"),
+            ("all", "nessus-review", "external", "Low"),
+        ):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as directory:
+                base = Path(directory)
+                scan = scan_xml().replace(
+                    "</ReportHost>",
+                    '<ReportItem pluginID="132676" pluginName="SSLv2-only ports" '
+                    'severity="0" port="443" protocol="tcp"/></ReportHost>',
+                )
+                (base / "scan.nessus").write_text(scan, encoding="utf-8")
+                result = self.run_cli(directory, command, "-S", scope, "scan.nessus")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = self.only_report(base, name).read_text(encoding="utf-8")
+                for heading in ("Finding", "Remediation", "Severity"):
+                    section = report.split(f'<section class="panel"><h2>{heading}</h2>', 1)[1].split("</section>", 1)[0]
+                    self.assertLess(
+                        section.index("<h3>Deprecated SSL Version 2 Support</h3>"),
+                        section.index("<h3>Deprecated TLS 1.0 Protocol Support</h3>"),
+                    )
+                    if heading == "Finding":
+                        self.assertIn("Testing identified support for SSL 2.0.", section)
+                    elif heading == "Remediation":
+                        self.assertIn("enable modern TLS before disabling legacy protocols", " ".join(section.split()))
+                    else:
+                        self.assertIn("132676", section)
+                        self.assertIn(f"<strong>Severity:</strong> {severity}", section)
+
     def test_ssh_report_shows_internal_severity_downgrades(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

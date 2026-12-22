@@ -5,6 +5,7 @@ from html import unescape
 from pathlib import Path
 
 from nessus_organiser.analysis.tls import analyse_tls_finding
+from nessus_organiser.cli.tls import analyse as analyse_tls_report
 from nessus_organiser.content.loader import load_closure_content, load_patch_management_content, load_tls_content
 from nessus_organiser.findings.factory import build_finding, build_findings
 from nessus_organiser.models.plugin import PluginFinding
@@ -362,6 +363,66 @@ class HtmlReportTests(unittest.TestCase):
                     f"Testing identified support for {evidence}.",
                 )
 
+    def test_sslv2_only_plugin_is_in_all_report_sections(self) -> None:
+        for scope, severity in (("internal", "Informational"), ("external", "Low")):
+            for include_ssl3 in (False, True):
+                with self.subTest(scope=scope, include_ssl3=include_ssl3):
+                    ssl2 = plugin("132676", "SSLv2-only ports")
+                    ssl2.severity = "Informational"
+                    plugins = [ssl2]
+                    if include_ssl3:
+                        plugins.append(plugin("78447", "SSL 3.0"))
+                    report = analyse_tls_report(plugins, scope)
+                    self.assertIsNotNone(report)
+                    finding = report.findings[0]
+                    versions = "SSL 2.0 and SSL 3.0" if include_ssl3 else "SSL 2.0"
+                    title = (
+                        "Deprecated SSL Version 2 and SSL Version 3 Support"
+                        if include_ssl3 else "Deprecated SSL Version 2 Support"
+                    )
+                    self.assertEqual(finding.title, title)
+                    self.assertEqual(finding.commentary_evidence, f"Testing identified support for {versions}.")
+                    self.assertEqual(finding.severity, severity)
+                    self.assertEqual(bool(finding.severity_justification), scope == "internal")
+                    sections = build_report_sections(report.findings, report.title)
+                    html = render_html(
+                        sections, grouped=True, show_severity=True,
+                        references_in_remediation=True,
+                    )
+                    commentary = html.split('<section class="panel"><h2>Finding</h2>', 1)[1].split("</section>", 1)[0]
+                    remediation = html.split('<section class="panel"><h2>Remediation</h2>', 1)[1].split("</section>", 1)[0]
+                    severity_section = html.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
+                    self.assertIn(f"Testing identified support for {versions}.", commentary)
+                    self.assertIn("enable modern TLS before disabling legacy protocols", " ".join(remediation.split()))
+                    self.assertIn(f"<strong>Severity:</strong> {severity}", severity_section)
+                    self.assertIn("132676", severity_section)
+                    if scope == "internal":
+                        self.assertIn("Legacy SSL protocols", severity_section)
+
+    def test_tls_report_orders_by_severity_then_category(self) -> None:
+        plugins = [
+            plugin("104743", "TLS 1.0"),
+            plugin("51893", "Session resumption"),
+            plugin("132676", "SSLv2-only ports"),
+        ]
+        for scope, expected in (
+            ("internal", ["deprecated_ssl_support", "deprecated_tls_support", "weak_cipher_suites"]),
+            ("external", ["weak_cipher_suites", "deprecated_ssl_support", "deprecated_tls_support"]),
+        ):
+            with self.subTest(scope=scope):
+                report = analyse_tls_report(plugins, scope)
+                self.assertIsNotNone(report)
+                self.assertEqual([finding.category for finding in report.findings], expected)
+                html = render_html(
+                    build_report_sections(report.findings, report.title),
+                    grouped=True, show_severity=True,
+                )
+                titles = [finding.title for finding in report.findings]
+                for heading in ("Finding", "Remediation", "Severity"):
+                    section = html.split(f'<section class="panel"><h2>{heading}</h2>', 1)[1].split("</section>", 1)[0]
+                    positions = [section.index(f"<h3>{title}</h3>") for title in titles]
+                    self.assertEqual(positions, sorted(positions))
+
     def test_weak_cipher_types_customise_title_and_evidence(self) -> None:
         content = load_tls_content()
         cases = (
@@ -429,7 +490,7 @@ class HtmlReportTests(unittest.TestCase):
 
     def test_requested_tls_plugins_have_scope_specific_ratings(self) -> None:
         groups = {
-            "deprecated_ssl_support": ("20007", "78447", "78479", "89058"),
+            "deprecated_ssl_support": ("20007", "78447", "78479", "89058", "132676"),
             "deprecated_tls_support": ("104743", "157288"),
             "weak_cipher_suites": ("42873", "51893", "65821", "81606"),
             "invalid_certificate_configuration": ("51192", "15901", "57582", "45410", "45411", "56284"),
