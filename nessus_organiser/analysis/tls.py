@@ -158,21 +158,12 @@ def _apply_evidence(
             finding.title = (
                 "Deprecated SSL Version 2 and SSL Version 3 Support"
             )
-            finding.commentary_evidence = (
-                "Testing identified support for SSL 2.0 and SSL 3.0."
-            )
 
         elif ssl2 and not ssl3:
             finding.title = ("Deprecated SSL Version 2 Support")
-            finding.commentary_evidence = (
-                "Testing identified support for SSL 2.0."
-            )
 
         elif ssl3 and not ssl2:
             finding.title = ("Deprecated SSL Version 3 Support")
-            finding.commentary_evidence = (
-                "Testing identified support for SSL 3.0."
-            )
 
     #---------------------------------------------------------------------------
     # TLS versions
@@ -187,35 +178,14 @@ def _apply_evidence(
 
         if tls10 and tls11:
             finding.title = ("Deprecated TLS 1.0 and TLS 1.1 Protocol Support")
-            finding.commentary_evidence = (
-                "Testing identified support for TLS 1.0 and TLS 1.1."
-            )
 
         elif tls10 and not tls11:
             finding.title = ("Deprecated TLS 1.0 Protocol Support")
-            finding.commentary_evidence = (
-                "Testing identified support for TLS 1.0."
-            )
 
         elif tls11 and not tls10:
             finding.title = ("Deprecated TLS 1.1 Protocol Support")
-            finding.commentary_evidence = (
-                            "Testing identified support for TLS 1.1."
-                        )
 
         if renegotiation:
-
-            if finding.commentary_evidence:
-                finding.commentary_evidence += (
-                    "\n\nTesting also identified support for insecure TLS "
-                    "renegotiation."
-                )
-            else:
-                finding.commentary_evidence = (
-                    "Testing identified support for insecure TLS "
-                    "renegotiation."
-                )
-
             definition = content["tls_insecure_renegotiation"]
             if not tls10 and not tls11:
                 finding.title = definition["title"]
@@ -272,28 +242,27 @@ def _apply_evidence(
             finding.title = (
                 f"{cipher_title.get(detected[0], detected[0])} Cipher Suites Supported"
             )
-            finding.commentary_evidence = (
-                f"Testing identified support for {detected[0]} cipher suites."
-            )
 
         elif len(detected) == 2:
             finding.title = (
                 f"{cipher_title.get(detected[0], detected[0])} and "
                 f"{cipher_title.get(detected[1], detected[1])} Cipher Suites Supported"
             )
-            finding.commentary_evidence = (
-                f"Testing identified support for {detected[0]} and "
-                f"{detected[1]} cipher suites."
-            )
 
         elif len(detected) > 2:
             finding.title = "Weak and Deprecated Cipher Suites Supported"
-            finding.commentary_evidence = (
-                "Testing identified support for "
-                + ", ".join(detected[:-1])
-                + f", and {detected[-1]} cipher suites."
-            )
 
+        if detected:
+            cipher_names = (
+                detected[0] if len(detected) == 1
+                else " and ".join(detected) if len(detected) == 2
+                else ", ".join(detected[:-1]) + f", and {detected[-1]}"
+            )
+            cipher_suites = f"{cipher_names} SSL/TLS cipher suites"
+        else:
+            cipher_suites = "one or more weak or deprecated SSL/TLS cipher suites"
+        if finding.commentary:
+            finding.commentary = finding.commentary.replace("{cipher_suites}", cipher_suites)
 
     # --------------------------------------------------------------------------
     # Certificate Configuration Issues
@@ -358,20 +327,6 @@ def _apply_evidence(
             in finding.evidence
         )
     
-        detected = []
-
-        if sha1:
-            detected.append("SHA-1 certificate signatures")
-
-        elif weak_hash:
-            detected.append("weak certificate signature algorithms")
-
-        if rsa1024:
-            detected.append("RSA keys smaller than 1024 bits")
-
-        elif rsa2048:
-            detected.append("RSA keys smaller than 2048 bits")
-
         title_parts = []
         if sha1:
             title_parts.append("SHA-1 Certificate Signatures")
@@ -384,10 +339,5 @@ def _apply_evidence(
 
         if title_parts:
             finding.title = " and ".join(title_parts)
-            finding.commentary_evidence = (
-                f"Testing identified {detected[0]}"
-                + (f" and {detected[1]}" if len(detected) == 2 else "")
-                + "."
-            )
 
     return finding

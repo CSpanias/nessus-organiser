@@ -109,6 +109,7 @@ after the report) also fail explicitly. The source file is never modified.
 
 - Identify TLS-related vulnerabilities
 - Consolidate related findings into root-cause observations
+- Include detected cipher types in the weak-cipher commentary
 - Group findings, remediation and severity guidance into copyable sections
 - Order findings by severity, with SSL before TLS for equally rated findings
 - List the associated Nessus plugin IDs under each severity heading

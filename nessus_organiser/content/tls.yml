@@ -69,7 +69,6 @@ deprecated_ssl_support:
 
       - For services that only support legacy protocols, enable modern TLS before
         disabling legacy protocols to avoid disrupting access.
-      
       - Review all externally and internally exposed services for legacy 
         protocol support.
       - Ensure that only secure TLS versions are permitted during protocol 
@@ -121,10 +120,12 @@ deprecated_tls_support:
 
   solution: |
     Remove support for deprecated TLS protocol versions and restrict
-    communication to modern TLS versions, preferably TLS 1.2 or higher with
-    secure cipher suites. Where supported, ensure insecure TLS renegotiation is
-    disabled and that affected services are updated to versions implementing
-    secure renegotiation mechanisms.
+    communication to modern TLS versions. In particular:
+
+    - Disable identified deprecated TLS versions on affected services.
+    - Use TLS 1.2 or later with secure cipher suites.
+    - Where supported, disable insecure TLS renegotiation and update affected
+      services to versions implementing secure renegotiation mechanisms.
 
   references:
     - https://learn.microsoft.com/en-us/dotnet/core/extensions/sslstream-best-practices
@@ -153,7 +154,7 @@ weak_cipher_suites:
       negotiation of weaker algorithms.
 
   commentary: |
-    The service supported one or more weak or deprecated SSL/TLS cipher suites
+    The service supported {cipher_suites}
     that no longer meet modern cryptographic standards. These cipher suites rely
     on outdated algorithms or cryptographic constructions that provide reduced
     protection compared to contemporary alternatives, weakening the overall
@@ -441,11 +442,11 @@ tls_insecure_renegotiation:
       adversary-in-the-middle positioning and suitable application behaviour.
 
   commentary: |
-    Testing also identified support for insecure TLS renegotiation behaviour 
-    associated with CVE-2009-3555. Whilst successful exploitation generally 
+    The service supported insecure TLS renegotiation behaviour associated with
+    CVE-2009-3555. Whilst successful exploitation generally
     requires an adversary-in-the-middle (AiTM) position, insecure renegotiation 
     can weaken the security guarantees provided by TLS and represents an 
-    outdated protocol implementation."
+    outdated protocol implementation.
 
   solution: |
     Update affected services and TLS implementations to versions supporting

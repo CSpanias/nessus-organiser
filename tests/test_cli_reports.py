@@ -782,7 +782,7 @@ class CliReportTests(unittest.TestCase):
                         section.index("<h3>Deprecated TLS 1.0 Protocol Support</h3>"),
                     )
                     if heading == "Finding":
-                        self.assertIn("Testing identified support for SSL 2.0.", section)
+                        self.assertNotIn("Testing identified support for SSL 2.0.", section)
                     elif heading == "Remediation":
                         self.assertIn("enable modern TLS before disabling legacy protocols", " ".join(section.split()))
                     else:

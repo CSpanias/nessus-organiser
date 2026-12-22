@@ -339,15 +339,14 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertNotIn(absent, text)
                 self.assertTrue(finding.severity_justification)
 
-    def test_deprecated_tls_versions_customise_title_and_evidence(self) -> None:
+    def test_deprecated_tls_versions_customise_title_without_evidence_summary(self) -> None:
         content = load_tls_content()
         cases = (
-            ("104743", "Deprecated TLS 1.0 Protocol Support", "TLS 1.0"),
-            ("157288", "Deprecated TLS 1.1 Protocol Support", "TLS 1.1"),
-            (None, "Deprecated TLS 1.0 and TLS 1.1 Protocol Support",
-             "TLS 1.0 and TLS 1.1"),
+            ("104743", "Deprecated TLS 1.0 Protocol Support"),
+            ("157288", "Deprecated TLS 1.1 Protocol Support"),
+            (None, "Deprecated TLS 1.0 and TLS 1.1 Protocol Support"),
         )
-        for plugin_id, title, evidence in cases:
+        for plugin_id, title in cases:
             with self.subTest(title=title):
                 plugins = [
                     plugin(plugin_id, "TLS"),
@@ -358,10 +357,13 @@ class HtmlReportTests(unittest.TestCase):
                 findings = build_findings(organise_tls(plugins), content, build_evidence)
                 finding = analyse_tls_finding(findings[0], "internal", content)
                 self.assertEqual(finding.title, title)
-                self.assertEqual(
-                    finding.commentary_evidence,
-                    f"Testing identified support for {evidence}.",
-                )
+                self.assertIsNone(finding.commentary_evidence)
+                sections = build_report_sections([finding], "TLS")
+                html = render_html(sections, grouped=True, show_severity=True)
+                remediation = html.split('<section class="panel"><h2>Remediation</h2>', 1)[1].split("</section>", 1)[0]
+                self.assertIn("<li>Disable identified deprecated TLS versions", remediation)
+                self.assertIn("<li>Use TLS 1.2 or later with secure cipher suites.</li>", remediation)
+                self.assertNotIn("<li>\n<p>", remediation)
 
     def test_sslv2_only_plugin_is_in_all_report_sections(self) -> None:
         for scope, severity in (("internal", "Informational"), ("external", "Low")):
@@ -375,13 +377,12 @@ class HtmlReportTests(unittest.TestCase):
                     report = analyse_tls_report(plugins, scope)
                     self.assertIsNotNone(report)
                     finding = report.findings[0]
-                    versions = "SSL 2.0 and SSL 3.0" if include_ssl3 else "SSL 2.0"
                     title = (
                         "Deprecated SSL Version 2 and SSL Version 3 Support"
                         if include_ssl3 else "Deprecated SSL Version 2 Support"
                     )
                     self.assertEqual(finding.title, title)
-                    self.assertEqual(finding.commentary_evidence, f"Testing identified support for {versions}.")
+                    self.assertIsNone(finding.commentary_evidence)
                     self.assertEqual(finding.severity, severity)
                     self.assertEqual(bool(finding.severity_justification), scope == "internal")
                     sections = build_report_sections(report.findings, report.title)
@@ -392,8 +393,10 @@ class HtmlReportTests(unittest.TestCase):
                     commentary = html.split('<section class="panel"><h2>Finding</h2>', 1)[1].split("</section>", 1)[0]
                     remediation = html.split('<section class="panel"><h2>Remediation</h2>', 1)[1].split("</section>", 1)[0]
                     severity_section = html.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
-                    self.assertIn(f"Testing identified support for {versions}.", commentary)
+                    self.assertNotIn("Testing identified", commentary)
                     self.assertIn("enable modern TLS before disabling legacy protocols", " ".join(remediation.split()))
+                    self.assertNotIn("<li>\n<p>", remediation)
+                    self.assertIn("<li>For services that only support legacy protocols", remediation)
                     self.assertIn(f"<strong>Severity:</strong> {severity}", severity_section)
                     self.assertIn("132676", severity_section)
                     if scope == "internal":
@@ -423,36 +426,62 @@ class HtmlReportTests(unittest.TestCase):
                     positions = [section.index(f"<h3>{title}</h3>") for title in titles]
                     self.assertEqual(positions, sorted(positions))
 
-    def test_weak_cipher_types_customise_title_and_evidence(self) -> None:
+    def test_tls_report_omits_evidence_summary_sentences(self) -> None:
+        plugins = [
+            plugin(plugin_id, plugin_id)
+            for plugin_id in ("132676", "104743", "42880", "65821", "42873", "86067")
+        ]
+        report = analyse_tls_report(plugins, "internal")
+        self.assertIsNotNone(report)
+        html = render_html(
+            build_report_sections(report.findings, report.title),
+            grouped=True, show_severity=True,
+        )
+        commentary = html.split('<section class="panel"><h2>Finding</h2>', 1)[1].split("</section>", 1)[0]
+        self.assertNotRegex(commentary, r"Testing (?:also )?identified")
+        self.assertNotRegex(copy_payloads(html)["finding"], r"Testing (?:also )?identified")
+        self.assertNotIn("{cipher_suites}", commentary)
+        self.assertIn("The service supported RC4-based and 3DES-based SSL/TLS cipher suites", commentary)
+
+    def test_weak_cipher_types_are_integrated_into_commentary(self) -> None:
         content = load_tls_content()
         cases = (
-            ("42873", "3DES-based Cipher Suites Supported", "3DES-based"),
-            ("65821", "RC4-based Cipher Suites Supported", "RC4-based"),
-            ("81606", "Export-grade RSA Cipher Suites Supported", "export-grade RSA"),
+            (("42873",), "3DES-based Cipher Suites Supported", "3DES-based"),
+            (("65821",), "RC4-based Cipher Suites Supported", "RC4-based"),
+            (("81606",), "Export-grade RSA Cipher Suites Supported", "export-grade RSA"),
+            (("65821", "42873"), "RC4-based and 3DES-based Cipher Suites Supported",
+             "RC4-based and 3DES-based"),
+            (("65821", "42873", "81606"), "Weak and Deprecated Cipher Suites Supported",
+             "RC4-based, 3DES-based, and export-grade RSA"),
+            (("26928",), "Weak and Deprecated Cipher Suites Supported",
+             "one or more weak or deprecated"),
         )
-        for plugin_id, title, evidence in cases:
+        for plugin_ids, title, cipher_names in cases:
             with self.subTest(title=title):
                 findings = build_findings(
-                    organise_tls([plugin(plugin_id, "Cipher")]), content, build_evidence
+                    organise_tls([plugin(plugin_id, "Cipher") for plugin_id in plugin_ids]),
+                    content, build_evidence,
                 )
                 finding = analyse_tls_finding(findings[0], "internal", content)
                 self.assertEqual(finding.title, title)
-                self.assertEqual(
-                    finding.commentary_evidence,
-                    f"Testing identified support for {evidence} cipher suites.",
-                )
+                self.assertIsNone(finding.commentary_evidence)
+                sections = build_report_sections([finding], "TLS")
+                commentary = sections.commentary[0][1]
+                self.assertIn(f"The service supported {cipher_names} SSL/TLS cipher suites", commentary)
+                self.assertNotIn("Testing identified", commentary)
+                html = render_html(sections, grouped=True, show_severity=True)
+                self.assertIn(f"The service supported {cipher_names} SSL/TLS cipher suites", html)
+                self.assertIn(f"The service supported {cipher_names} SSL/TLS cipher suites",
+                              copy_payloads(html)["finding"])
 
-    def test_weak_certificate_types_customise_title_and_evidence(self) -> None:
+    def test_weak_certificate_types_customise_title_without_evidence_summary(self) -> None:
         content = load_tls_content()
         cases = (
-            ("86067", "SHA-1 Certificate Signatures",
-             "Testing identified SHA-1 certificate signatures."),
-            ("60108", "RSA Keys Smaller Than 1024 Bits",
-             "Testing identified RSA keys smaller than 1024 bits."),
-            ("69551", "RSA Keys Smaller Than 2048 Bits",
-             "Testing identified RSA keys smaller than 2048 bits."),
+            ("86067", "SHA-1 Certificate Signatures"),
+            ("60108", "RSA Keys Smaller Than 1024 Bits"),
+            ("69551", "RSA Keys Smaller Than 2048 Bits"),
         )
-        for plugin_id, title, evidence in cases:
+        for plugin_id, title in cases:
             with self.subTest(title=title):
                 findings = build_findings(
                     organise_tls([plugin(plugin_id, "Certificate")]),
@@ -461,7 +490,7 @@ class HtmlReportTests(unittest.TestCase):
                 )
                 finding = analyse_tls_finding(findings[0], "internal", content)
                 self.assertEqual(finding.title, title)
-                self.assertEqual(finding.commentary_evidence, evidence)
+                self.assertIsNone(finding.commentary_evidence)
 
     def test_certificate_configuration_starts_with_subheadings(self) -> None:
         content = load_tls_content()
@@ -527,7 +556,7 @@ class HtmlReportTests(unittest.TestCase):
         }
         ciphers = by_category["weak_cipher_suites"]
         self.assertIn("disabled cipher", ciphers.commentary)
-        self.assertIn("weak or deprecated", ciphers.commentary)
+        self.assertIn("3DES-based SSL/TLS cipher suites", ciphers.commentary)
         self.assertIn("session resumption", ciphers.severity_justification)
         self.assertIn("Modern clients", ciphers.severity_justification)
         self.assertEqual(ciphers.severity_justification.count(
@@ -537,6 +566,8 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("renegotiation", tls.commentary)
         self.assertIn("TLS 1.0", tls.severity_justification)
         self.assertIn("renegotiation", tls.severity_justification)
+        self.assertNotIn("Testing", tls.commentary)
+        self.assertIsNone(tls.commentary_evidence)
         self.assertEqual(tls.severity_justification.count(
             "No practical impact was demonstrated during the assessment."
         ), 1)
