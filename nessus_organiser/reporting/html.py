@@ -25,6 +25,7 @@ class ReportTab:
     grouped: bool = False
     show_severity: bool = False
     references_in_remediation: bool = False
+    individual_findings: bool = False
 
 
 def _copy_controls(markdown: str, label: str) -> str:
@@ -40,6 +41,7 @@ def _render_content(
     sections: ReportSections, *, closure_review: bool = False,
     grouped: bool = False, show_severity: bool = False,
     references_in_remediation: bool = False,
+    individual_findings: bool = False,
     prefix: str = "",
 ) -> str:
     markdown = MarkdownIt("commonmark", {"html": False}).enable("table").disable("image")
@@ -152,13 +154,53 @@ def _render_content(
                 + "</article>"
             )
         severity_text = "\n\n".join(severity_items)
-        report_parts = [
-            f"# {sections.title}", f"## Finding\n\n{finding_text}",
-            f"## Remediation\n\n{remediation_text}",
-        ]
+        if individual_findings:
+            individual_cards = []
+            report_parts = [f"# {sections.title}"]
+            if sections.overview:
+                report_parts.append(sections.overview)
+            if sections.remediation_introduction:
+                report_parts.append(sections.remediation_introduction)
+            for finding, commentary in sections.commentary:
+                commentary_body = commentary.partition("\n\n")[2]
+                solution = remediation.get(finding.category)
+                solution_body = solution.partition("\n\n")[2] if solution else ""
+                if finding.references:
+                    references_text = "\n".join(
+                        f"- {format_reference(reference)}"
+                        for reference in sorted(set(finding.references))
+                    )
+                    solution_body = "\n\n".join(filter(None, (
+                        solution_body, f"### References\n\n{references_text}",
+                    )))
+                detail = (
+                    '<details open><summary>Commentary</summary>'
+                    + _copy_controls(commentary_body, f"commentary for {finding.title}")
+                    + markdown.render(commentary_body) + "</details>"
+                )
+                if solution_body:
+                    detail += (
+                        '<details open><summary>Remediation</summary>'
+                        + _copy_controls(solution_body, f"remediation for {finding.title}")
+                        + markdown.render(solution_body) + "</details>"
+                    )
+                individual_cards.append(
+                    f'<article class="finding" data-group="{escape(finding.category, quote=True)}">'
+                    f'<h3>{escape(finding.title)}</h3>{detail}</article>'
+                )
+                report_parts.append("\n\n".join(filter(None, (
+                    f"## {escape_markdown_text(finding.title)}",
+                    commentary_body,
+                    f"### Remediation\n\n{solution_body}" if solution_body else "",
+                ))))
+        else:
+            report_parts = [
+                f"# {sections.title}", f"## Finding\n\n{finding_text}",
+                f"## Remediation\n\n{remediation_text}",
+            ]
         if show_severity:
             report_parts.append(f"## Severity\n\n{severity_text}")
-        if sections.references and not references_in_remediation:
+        if sections.references and not references_in_remediation and not individual_findings:
             report_parts.append(f"## References\n\n{sections.references}")
 
         def grouped_cards(items: list[tuple[Finding, str]]) -> str:
@@ -168,23 +210,32 @@ def _render_content(
                 for finding, text in items
             )
 
-        content = (
-            _copy_controls("\n\n".join(report_parts), "report")
-            + '<section class="panel"><h2>Finding</h2>'
-            + _copy_controls(finding_text, "finding")
-            + overview + grouped_cards(sections.commentary) + "</section>"
-            + '<section class="panel"><h2>Remediation</h2>'
-            + _copy_controls(remediation_text, "remediation")
-            + (markdown.render(sections.remediation_introduction)
-               if sections.remediation_introduction else "")
-            + grouped_cards(sections.remediation) + nested_references + "</section>"
-        )
+        content = _copy_controls("\n\n".join(report_parts), "report")
+        if individual_findings:
+            content += (
+                '<section class="panel"><h2>Findings</h2>'
+                + overview
+                + (markdown.render(sections.remediation_introduction)
+                   if sections.remediation_introduction else "")
+                + "\n".join(individual_cards) + "</section>"
+            )
+        else:
+            content += (
+                '<section class="panel"><h2>Finding</h2>'
+                + _copy_controls(finding_text, "finding")
+                + overview + grouped_cards(sections.commentary) + "</section>"
+                + '<section class="panel"><h2>Remediation</h2>'
+                + _copy_controls(remediation_text, "remediation")
+                + (markdown.render(sections.remediation_introduction)
+                   if sections.remediation_introduction else "")
+                + grouped_cards(sections.remediation) + nested_references + "</section>"
+            )
         if show_severity:
             content += (
                 '<section class="panel"><h2>Severity</h2>'
                 + "\n".join(severity_cards) + "</section>"
             )
-        if not references_in_remediation:
+        if not references_in_remediation and not individual_findings:
             content += references
     else:
         content = (
@@ -315,11 +366,13 @@ def render_html(
     sections: ReportSections, *, closure_review: bool = False,
     grouped: bool = False, show_severity: bool = False,
     references_in_remediation: bool = False,
+    individual_findings: bool = False,
 ) -> str:
     """Render a report without external assets or network access."""
     content = _render_content(
         sections, closure_review=closure_review, grouped=grouped,
         show_severity=show_severity, references_in_remediation=references_in_remediation,
+        individual_findings=individual_findings,
     )
     return _document(sections.title, f'<div class="report-content">{content}</div>')
 
@@ -338,7 +391,8 @@ def render_combined_html(tabs: list[ReportTab]) -> str:
         content = _render_content(
             tab.sections, closure_review=tab.closure_review, grouped=tab.grouped,
             show_severity=tab.show_severity,
-            references_in_remediation=tab.references_in_remediation, prefix=prefix,
+            references_in_remediation=tab.references_in_remediation,
+            individual_findings=tab.individual_findings, prefix=prefix,
         )
         panels.append(
             f'<section class="report-content" role="tabpanel" id="{prefix}panel" '
@@ -364,6 +418,7 @@ def generate_html(
     grouped: bool = False,
     show_severity: bool = False,
     references_in_remediation: bool = False,
+    individual_findings: bool = False,
 ) -> Path:
     sections = build_report_sections(
         findings, title, introduction, remediation_introduction, statistics, ithc
@@ -371,6 +426,7 @@ def generate_html(
     report = render_html(
         sections, closure_review=closure_review, grouped=grouped,
         show_severity=show_severity, references_in_remediation=references_in_remediation,
+        individual_findings=individual_findings,
     )
     return write_html(report, output_path)
 

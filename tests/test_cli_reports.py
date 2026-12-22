@@ -714,6 +714,15 @@ class CliReportTests(unittest.TestCase):
                 html = self.only_report(base, "nessus-review").read_text(encoding="utf-8")
                 self.assertIn(">Common Findings</button>", html)
                 self.assertNotIn(">Patch Management</button>", html)
+                findings = html.split('<section class="panel"><h2>Findings</h2>', 1)[1].split("</section>", 1)[0]
+                finding_cards = re.findall(r'<article class="finding".*?</article>', findings, re.S)
+                self.assertEqual(len(finding_cards), 7)
+                for card in finding_cards:
+                    self.assertIn("<summary>Commentary</summary>", card)
+                    self.assertIn("<summary>Remediation</summary>", card)
+                    self.assertIn('aria-label="Copy commentary for ', card)
+                    self.assertIn('aria-label="Copy remediation for ', card)
+                    self.assertIn("<h3>References</h3>", card)
                 severity = html.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
                 cards = re.findall(r'<article class="finding".*?</article>', severity, re.S)
                 self.assertEqual(len(cards), 7)

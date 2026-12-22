@@ -30,6 +30,7 @@ class AnalysisReport:
     grouped: bool = False
     show_severity: bool = False
     references_in_remediation: bool = False
+    individual_findings: bool = False
 
 
 def print_report_summary(
@@ -104,6 +105,7 @@ def generate_combined_report(reports: list[AnalysisReport], output_path: Path) -
             grouped=report.grouped,
             show_severity=report.show_severity,
             references_in_remediation=report.references_in_remediation,
+            individual_findings=report.individual_findings,
         )
         for report in reports
     ]
@@ -120,6 +122,7 @@ def generate_analysis_report(report: AnalysisReport, output_path: Path) -> Path:
         statistics=report.statistics, ithc=report.ithc, closure_review=report.closure_review,
         grouped=report.grouped, show_severity=report.show_severity,
         references_in_remediation=report.references_in_remediation,
+        individual_findings=report.individual_findings,
     )
 
 

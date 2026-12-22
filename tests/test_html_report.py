@@ -84,6 +84,58 @@ class HtmlReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown assessment scope"):
             analyse_common_report([], "unknown")
 
+    def test_common_finding_cards_have_separate_copies_and_associated_references(self) -> None:
+        report = analyse_common_report([
+            plugin("63155", "Unquoted paths"),
+            plugin("35453", "Pending reboot"),
+        ], "internal")
+        self.assertIsNotNone(report)
+        sections = build_report_sections(report.findings, report.title)
+        options = dict(grouped=True, show_severity=True, references_in_remediation=True)
+        html = render_html(sections, **options, individual_findings=report.individual_findings)
+        previous = render_html(sections, **options)
+        severity_heading = '<section class="panel"><h2>Severity</h2>'
+        self.assertEqual(
+            html.split(severity_heading, 1)[1].split("</section>", 1)[0],
+            previous.split(severity_heading, 1)[1].split("</section>", 1)[0],
+        )
+        findings = html.split('<section class="panel"><h2>Findings</h2>', 1)[1].split("</section>", 1)[0]
+        cards = re.findall(r'<article class="finding".*?</article>', findings, re.S)
+        self.assertEqual(len(cards), 2)
+        for finding, card in zip(report.findings, cards):
+            with self.subTest(finding=finding.title):
+                self.assertLess(card.index(f"<h3>{finding.title}</h3>"), card.index("<summary>Commentary</summary>"))
+                self.assertLess(card.index("<summary>Commentary</summary>"), card.index("<summary>Remediation</summary>"))
+                self.assertIn("<h3>References</h3>", card.split("<summary>Remediation</summary>", 1)[1])
+                copies = copy_payloads(card)
+                commentary = copies[f"commentary for {finding.title}"]
+                remediation = copies[f"remediation for {finding.title}"]
+                self.assertFalse(commentary.startswith("#"))
+                self.assertFalse(remediation.startswith("#"))
+                self.assertIn("### References\n\n", remediation)
+                for reference in finding.references:
+                    self.assertIn(reference, remediation)
+                for other in report.findings:
+                    if other is not finding:
+                        for reference in set(other.references) - set(finding.references):
+                            self.assertNotIn(reference, remediation)
+                self.assertNotIn("### References", commentary)
+        report_copy = copy_payloads(html)["report"]
+        self.assertEqual(report_copy.count("### References\n\n"), 2)
+        self.assertIn("## Severity\n\n", report_copy)
+
+    def test_common_finding_without_references_has_no_empty_references_heading(self) -> None:
+        report = analyse_common_report([plugin("35453", "Pending reboot")], "internal")
+        self.assertIsNotNone(report)
+        report.findings[0].references.clear()
+        sections = build_report_sections(report.findings, report.title)
+        html = render_html(
+            sections, grouped=True, show_severity=True, references_in_remediation=True,
+            individual_findings=True,
+        )
+        self.assertNotIn("<h3>References</h3>", html)
+        self.assertNotIn("### References", copy_payloads(html)["remediation for Windows Update Reboot Required"])
+
     def test_hsts_internal_downgrade_and_external_scanner_rating(self) -> None:
         hsts = plugin("84502", "HSTS missing")
         hsts.severity = "Low"

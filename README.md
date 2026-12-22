@@ -136,6 +136,8 @@ after the report) also fail explicitly. The source file is never modified.
 ### Common Findings
 
 - Include recognised common findings in a separate combined-report tab
+- Copy each finding's commentary and remediation separately, including its
+  associated references with the remediation
 - Group speculative execution checks into one informational finding
 - Preserve Nessus severity for unquoted service paths and pending reboots, with
   guidance for reviewing possible downgrades

@@ -58,6 +58,7 @@ def analyse(plugin_findings: list[PluginFinding], scope: str) -> AnalysisReport 
         grouped=True,
         show_severity=True,
         references_in_remediation=True,
+        individual_findings=True,
         summary_title="Common Findings Analysis Summary",
         summary_rows=[
             ("Parsed Plugins", f"{len(plugin_findings):,}"),
