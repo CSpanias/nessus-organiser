@@ -174,9 +174,10 @@ URLs, labels are inferred from the URL rather than fetched from the page.
 ## Supported Plugin IDs
 
 The tables below list the Nessus plugin IDs recognised by each report module.
-TLS, SSH and Common Findings are driven by explicit plugin IDs. Patch Management
-Reviews are primarily keyword-driven, so their table lists only the IDs that
-are matched or excluded explicitly rather than an exhaustive list.
+TLS, SSH, Exposed Services, Web and Windows findings are driven by explicit
+plugin IDs. Patch Management Reviews are primarily keyword-driven, so their
+table lists only the IDs that are matched or excluded explicitly rather than
+an exhaustive list.
 
 ### SSH Reviews
 
@@ -202,18 +203,28 @@ are matched or excluded explicitly rather than an exhaustive list.
 | Weak Diffie-Hellman Key Validation | 53360 |
 | Anonymous Cipher Suites | 31705 |
 
-### Common Findings
+### Exposed Services
+
+| Finding | Plugin IDs |
+|---------|------------|
+| Telnet Service Detected | 10281 |
+| TFTP Service Detected | 11819 |
+| SNMP Information Exposure and Configuration Weaknesses | 10546, 10547, 10548, 10550, 34022, 41028 |
+| VNC Unencrypted Communication | 65792 |
+
+### Web
+
+| Finding | Plugin IDs |
+|---------|------------|
+| HTTP Strict Transport Security Not Configured | 84502 |
+
+### Windows
 
 | Finding | Plugin IDs |
 |---------|------------|
 | Incomplete Speculative Execution Mitigations | 132101, 302873 |
 | Unquoted Windows Service Paths | 63155 |
 | Windows Update Reboot Required | 35453 |
-| HTTP Strict Transport Security Not Configured | 84502 |
-| Telnet Service Detected | 10281 |
-| TFTP Service Detected | 11819 |
-| SNMP Information Exposure and Configuration Weaknesses | 10546, 10547, 10548, 10550, 34022, 41028 |
-| VNC Unencrypted Communication | 65792 |
 
 ### Patch Management Reviews
 
