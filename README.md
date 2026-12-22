@@ -72,6 +72,8 @@ it estimates parsing, not the subsequent analysis/report-generation work.
 After parsing, a `Merging` stage applies cross-file deduplication before the row
 receives a completion checkmark. Completed rows remain visible as the next file
 starts. As before, progress displays are suppressed in non-interactive output.
+The combined report's analysis progress identifies Exposed Services, Web and
+Windows findings together because they are analysed in one step.
 
 ### Splitting Large Scans
 

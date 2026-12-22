@@ -71,7 +71,11 @@ def run(
         report = ssh.analyse(plugin_findings, scope)
         if report:
             reports.append(report)
-        progress.update(task, advance=1, description="Analysing common findings...", refresh=True)
+        progress.update(
+            task, advance=1,
+            description="Analysing Exposed Services, Web and Windows findings...",
+            refresh=True,
+        )
         report = common.analyse(plugin_findings, scope)
         if report:
             reports.extend(common.split_report(report, len(plugin_findings)))

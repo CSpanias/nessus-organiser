@@ -82,7 +82,7 @@ class CliReportTests(unittest.TestCase):
             output = io.StringIO()
             console = Console(
                 file=output, force_terminal=True, force_interactive=True,
-                legacy_windows=False, width=100,
+                legacy_windows=False, width=80,
             )
             with redirect_stdout(output), redirect_stderr(output), \
                  patch("nessus_organiser.common.progress.Console", return_value=console), \
@@ -102,6 +102,8 @@ class CliReportTests(unittest.TestCase):
             self.assertRegex(
                 plain, r"✓ Done[^\r\n]*\n[ \t]*\n\r?Analysing TLS findings"
             )
+            self.assertIn("Analysing Exposed Services, Web and Windows findings...", plain)
+            self.assertNotIn("Analysing common findings...", plain)
             self.assertRegex(plain, r"Reports complete[^\r\n]*100% 5/5")
             self.assertEqual(plain.count("HTML Output"), 1)
             self.assertLess(plain.rindex("Reports complete"), plain.index("Assessment Complete"))
