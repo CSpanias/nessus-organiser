@@ -160,7 +160,7 @@ after the report) also fail explicitly. The source file is never modified.
 
 ### Reporting
 
-- Generate self-contained, searchable HTML reports that work offline
+- Generate self-contained HTML reports that work offline
 - Copy report sections or the complete report as Markdown
 - Deduplicate references
 - Use curated page titles for bundled references without network access
@@ -181,8 +181,8 @@ an exhaustive list.
 
 ### SSH Reviews
 
-| Plugin ID | Finding |
-|-----------|---------|
+| Plugin IDs | Description |
+|------------|-------------|
 | 187315 | Terrapin Prefix Truncation Weakness (CVE-2023-48795) |
 | 71049 | Weak MAC Algorithms Enabled |
 | 153953 | Weak Key Exchange Algorithms Enabled |
@@ -192,39 +192,39 @@ an exhaustive list.
 
 ### TLS Reviews
 
-| Category | Plugin IDs |
-|----------|------------|
-| Deprecated SSL Support | 20007, 78447, 78479, 89058, 132676 |
-| Deprecated TLS Support | 104743, 157288, 42880 |
-| Weak Cipher Suites | 26928, 65821, 42873, 81606, 51893 |
-| Invalid Certificate Configuration | 51192, 57582, 45410, 45411, 15901, 56284 |
-| Weak Certificate Cryptography | 35291, 69551, 60108, 86067 |
-| Weak Diffie-Hellman Parameters | 83875 |
-| Weak Diffie-Hellman Key Validation | 53360 |
-| Anonymous Cipher Suites | 31705 |
+| Plugin IDs | Description |
+|------------|-------------|
+| 20007, 78447, 78479, 89058, 132676 | Deprecated SSL Support |
+| 104743, 157288, 42880 | Deprecated TLS Support |
+| 26928, 65821, 42873, 81606, 51893 | Weak Cipher Suites |
+| 51192, 57582, 45410, 45411, 15901, 56284 | Invalid Certificate Configuration |
+| 35291, 69551, 60108, 86067 | Weak Certificate Cryptography |
+| 83875 | Weak Diffie-Hellman Parameters |
+| 53360 | Weak Diffie-Hellman Key Validation |
+| 31705 | Anonymous Cipher Suites |
 
 ### Exposed Services
 
-| Finding | Plugin IDs |
-|---------|------------|
-| Telnet Service Detected | 10281 |
-| TFTP Service Detected | 11819 |
-| SNMP Information Exposure and Configuration Weaknesses | 10546, 10547, 10548, 10550, 34022, 41028 |
-| VNC Unencrypted Communication | 65792 |
+| Plugin IDs | Description |
+|------------|-------------|
+| 10281 | Telnet Service Detected |
+| 11819 | TFTP Service Detected |
+| 10546, 10547, 10548, 10550, 34022, 41028 | SNMP Information Exposure and Configuration Weaknesses |
+| 65792 | VNC Unencrypted Communication |
 
 ### Web
 
-| Finding | Plugin IDs |
-|---------|------------|
-| HTTP Strict Transport Security Not Configured | 84502 |
+| Plugin IDs | Description |
+|------------|-------------|
+| 84502 | HTTP Strict Transport Security Not Configured |
 
 ### Windows
 
-| Finding | Plugin IDs |
-|---------|------------|
-| Incomplete Speculative Execution Mitigations | 132101, 302873 |
-| Unquoted Windows Service Paths | 63155 |
-| Windows Update Reboot Required | 35453 |
+| Plugin IDs | Description |
+|------------|-------------|
+| 132101, 302873 | Incomplete Speculative Execution Mitigations |
+| 63155 | Unquoted Windows Service Paths |
+| 35453 | Windows Update Reboot Required |
 
 ### Patch Management Reviews
 
@@ -240,8 +240,8 @@ plugin output, or description contains the following indicators:
 
 In addition, the following plugin IDs are matched explicitly:
 
-| Plugin ID | Description |
-|-----------|-------------|
+| Plugin IDs | Description |
+|------------|-------------|
 | 324932 | 7-Zip <= 26.02 Mark-of-the-Web Bypass (CVE-2026-58052) |
 | 134942 | Microsoft Windows Type 1 Font Parsing Remote Code Execution Vulnerability (ADV200006) |
 | 128764 | CredSSP Remote Code Execution Vulnerability March 2018 Security Update |
@@ -251,15 +251,15 @@ In addition, the following plugin IDs are matched explicitly:
 
 The following IDs are classified as unsupported/end-of-life software:
 
-| Plugin ID | Description |
-|-----------|-------------|
+| Plugin IDs | Description |
+|------------|-------------|
 | 156103 | Apache Log4j 1.2 JMSAppender Remote Code Execution |
 | 156860 | Apache Log4j 1.x Multiple Vulnerabilities |
 
 The following IDs are excluded from reporting:
 
-| Plugin ID | Description |
-|-----------|-------------|
+| Plugin IDs | Description |
+|------------|-------------|
 | 57033 | Microsoft Patch Bulletin Feasibility Check |
 | 38153 | Microsoft Windows Summary of Missing Patches |
 | 66334 | Patch Report |
@@ -307,8 +307,8 @@ nessus-organiser closure --list-plugin-ids
 `internal` or `external`. The closure report contains suggestions for
 manual review, not automatic changes to findings. Plugins 10114, 10884, 35371,
 76474 and 10969 have internal justifications only; no external closure
-suggestions are generated for them. A closure report is created only when a rule applies to the
-selected scope and at least one matching plugin is found.
+suggestions are generated for them. A closure report is created only when a rule
+applies to the selected scope and at least one matching plugin is found.
 
 Patch Management reports show severity distribution for all vulnerabilities
 in the overview, with separate distributions for unsupported software and
@@ -333,7 +333,7 @@ shown when no closure rules are defined for the selected scope.
 
 The `all` command writes one `nessus-review-<timestamp>.html` with separate tabs
 for report types that have findings. Individual commands continue to write their
-own reports. Tabs, search and copy controls work offline.
+own reports. Tabs and copy controls work offline.
 
-Each command accepts one complete `.nessus` XML export; concatenating files
+Each input file must be a complete `.nessus` XML export; concatenating files
 does not produce valid XML.
