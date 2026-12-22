@@ -951,12 +951,20 @@ class CliReportTests(unittest.TestCase):
                 scan = scan_xml().replace(
                     "</ReportHost>",
                     '<ReportItem pluginID="132676" pluginName="SSLv2-only ports" '
-                    'severity="0" port="443" protocol="tcp"/></ReportHost>',
+                    'severity="0" port="443" protocol="tcp">'
+                    '<solution>Upgrade encryption protocol used for SSL/TLS traffic '
+                    'to SSLv3, TLS1.0, TLS1.1, TLS1.2, or TLS1.3</solution>'
+                    '<unsupported_by_vendor>true</unsupported_by_vendor>'
+                    '</ReportItem></ReportHost>',
                 )
                 (base / "scan.nessus").write_text(scan, encoding="utf-8")
                 result = self.run_cli(directory, command, "-S", scope, "scan.nessus")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 report = self.only_report(base, name).read_text(encoding="utf-8")
+                if command == "all":
+                    patching = tab_content(report, "Patch Management")
+                    self.assertNotIn("SSLv2-only ports", patching)
+                    self.assertNotIn("132676", patching)
                 for heading in ("Finding", "Remediation", "Severity"):
                     section = report.split(f'<section class="panel"><h2>{heading}</h2>', 1)[1].split("</section>", 1)[0]
                     self.assertLess(

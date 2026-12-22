@@ -124,6 +124,7 @@ after the report) also fail explicitly. The source file is never modified.
 
 - Identify missing security updates
 - Identify unsupported and end-of-life software
+- Exclude recognised TLS review plugins from patching and legacy findings
 - Calculate vulnerability statistics
 - Group findings and remediation into copyable sections
 - Include patch management references in the remediation section
@@ -256,7 +257,8 @@ The following IDs are classified as unsupported/end-of-life software:
 | 156103 | Apache Log4j 1.2 JMSAppender Remote Code Execution |
 | 156860 | Apache Log4j 1.x Multiple Vulnerabilities |
 
-The following IDs are excluded from reporting:
+All IDs listed under TLS Reviews are excluded from Patch Management Reviews,
+including plugin 132676. The following IDs are also excluded from patching:
 
 | Plugin IDs | Description |
 |------------|-------------|

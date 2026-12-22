@@ -10,6 +10,14 @@ from nessus_organiser.common.exclusions import is_globally_excluded
 from nessus_organiser.models.organisation import OrganisationResult
 from nessus_organiser.models.plugin import PluginFinding
 from nessus_organiser.rules.patching import PATCHING_EXCLUDED_PLUGIN_IDS
+from nessus_organiser.rules.tls import TLS_CATEGORIES
+
+
+TLS_PLUGIN_IDS = frozenset(
+    plugin_id
+    for rule in TLS_CATEGORIES.values()
+    for plugin_id in rule["plugin_ids"]
+)
 
 
 def organise_patch_management(
@@ -42,8 +50,11 @@ def organise_patch_management(
             excluded_count += 1
             continue
 
-        # Filtered as patching but are not
-        if finding.plugin_id in PATCHING_EXCLUDED_PLUGIN_IDS:
+        # Exclude non-patching and TLS review plugins
+        if (
+            finding.plugin_id in PATCHING_EXCLUDED_PLUGIN_IDS
+            or finding.plugin_id in TLS_PLUGIN_IDS
+        ):
 
             excluded_count += 1
             continue

@@ -2,7 +2,9 @@ import unittest
 
 from nessus_organiser.classifiers.patching import is_patch_management
 from nessus_organiser.organising.patching import organise_patch_management
+from nessus_organiser.organising.tls import organise_tls
 from nessus_organiser.models.plugin import PluginFinding
+from nessus_organiser.rules.tls import TLS_CATEGORIES
 
 
 def make_finding(solution: str, plugin_id: str = "1") -> PluginFinding:
@@ -48,6 +50,38 @@ class PatchManagementClassifierTests(unittest.TestCase):
 
         self.assertEqual(grouped["unsupported_software"], [finding])
         self.assertEqual(grouped["missing_security_patches"], [])
+
+    def test_sslv2_only_finding_is_reported_as_tls_not_patching(self) -> None:
+        finding = make_finding(
+            "Upgrade encryption protocol used for SSL/TLS traffic to SSLv3, "
+            "TLS1.0, TLS1.1, TLS1.2, or TLS1.3",
+            plugin_id="132676",
+        )
+        finding.plugin_name = "SSLv2-Only Open Ports Unsupported"
+        finding.unsupported_by_vendor = True
+
+        self.assertEqual(organise_tls([finding])["deprecated_ssl_support"], [finding])
+        result = organise_patch_management([finding])
+        self.assertEqual(result.grouped_findings["missing_security_patches"], [])
+        self.assertEqual(result.grouped_findings["unsupported_software"], [])
+        self.assertEqual(result.excluded_findings, 1)
+
+    def test_all_tls_categories_are_excluded_before_patching_classification(self) -> None:
+        findings = [
+            make_finding("Upgrade to the latest version.", plugin_id)
+            for rule in TLS_CATEGORIES.values()
+            for plugin_id in rule["plugin_ids"]
+        ]
+        result = organise_patch_management(findings)
+        self.assertEqual(result.grouped_findings["missing_security_patches"], [])
+        self.assertEqual(result.grouped_findings["unsupported_software"], [])
+        self.assertEqual(result.excluded_findings, len(findings))
+
+        patch = make_finding("Upgrade to the latest version.")
+        self.assertEqual(
+            organise_patch_management([patch]).grouped_findings["missing_security_patches"],
+            [patch],
+        )
 
 
 if __name__ == "__main__":

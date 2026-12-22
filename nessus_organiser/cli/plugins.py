@@ -17,6 +17,7 @@ from nessus_organiser.rules.patching import (
 )
 from nessus_organiser.rules.ssh import SSH_CATEGORIES
 from nessus_organiser.rules.tls import TLS_CATEGORIES
+from nessus_organiser.organising.patching import TLS_PLUGIN_IDS
 
 
 PATCHING_PLUGIN_DESCRIPTIONS = {
@@ -194,6 +195,9 @@ def _print_patching() -> None:
                 PATCHING_EXCLUDED_DESCRIPTIONS.get(plugin_id, ""),
             )
         )
+
+    for plugin_id in _sorted_ids(TLS_PLUGIN_IDS):
+        rows.append((plugin_id, "Patching exclusion", "TLS review plugin"))
 
     print_table(
         title="Patching Plugin IDs",
