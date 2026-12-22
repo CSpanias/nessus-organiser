@@ -75,6 +75,10 @@ _REFERENCE_LABELS = {
         "RFC Editor - RFC 792: Internet Control Message Protocol",
     "https://www.tenable.com/plugins/nessus/35371":
         "Tenable - DNS Server hostname.bind Map Hostname Disclosure",
+    "https://www.tenable.com/plugins/nessus/76474":
+        "Tenable - SNMP GETBULK Reflection Denial of Service",
+    "https://www.tenable.com/plugins/nessus/10969":
+        "Tenable - SNMP Cisco Device Model Disclosure",
     "https://www.rfc-editor.org/rfc/rfc4892":
         "RFC Editor - RFC 4892: Requirements for a Mechanism Identifying a Name Server Instance",
     "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html":
@@ -91,6 +95,28 @@ _REFERENCE_LABELS = {
         "EITCA - What is speculative execution, and how does it contribute to the vulnerability of modern processors to timing attacks like Spectre?",
     "https://nvd.nist.gov/vuln/detail/cve-2022-0001":
         "NIST - CVE-2022-0001",
+    "https://docs.specterops.io/ghostpack-docs/SharpUp-mdx/checks/unquotedservicepath":
+        "SpecterOps - Unquoted Service Path",
+    "https://github.com/VectorBCO/windows-path-enumerate/":
+        "VectorBCO - Windows-Path-Enumerate",
+    "https://docs.microsoft.com/en-us/windows/deployment/update/waas-restart":
+        "Microsoft - Manage device restarts after updates",
+    "https://www.ncsc.gov.uk/collection/secure-system-administration/protect-your-administration-interfaces":
+        "NCSC - Secure system administration",
+    "https://www.ncsc.gov.uk/blog-post/protect-your-management-interfaces":
+        "NCSC - Protect your management interfaces",
+    "https://datatracker.ietf.org/doc/html/rfc854":
+        "IETF - Telnet Protocol Specification",
+    "https://datatracker.ietf.org/doc/html/rfc4251":
+        "IETF - The Secure Shell (SSH) Protocol Architecture",
+    "https://www.geeksforgeeks.org/computer-networks/difference-ssh-telnet/":
+        "GG - Difference between SSH and Telnet",
+    "https://www.ibm.com/docs/en/i/7.4.0?topic=server-securing-tftp":
+        "IBM - Securing the TFTP server",
+    "https://www.cisa.gov/news-events/alerts/2017/06/05/reducing-risk-snmp-abuse":
+        "CISA - Reducing the Risk of SNMP Abuse",
+    "https://www.cisco.com/c/en/us/support/docs/ip/simple-network-management-protocol-snmp/20370-snmpsecurity-20370.html":
+        "Cisco - Secure Simple Network Management Protocol",
 }
 _REFERENCE_COMPANIES = {
     "apache.org": "Apache",

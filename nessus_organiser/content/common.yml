@@ -1,0 +1,335 @@
+title: Common Findings
+
+findings:
+  speculative_execution:
+    id: COMMON-001
+    title: Incomplete Speculative Execution Mitigations
+    plugin_ids:
+      - "132101"
+      - "302873"
+    severity: Informational
+    severity_justification: |
+      The presence of speculative execution vulnerabilities does not
+      necessarily imply immediate exploitability, as successful exploitation
+      typically requires local code execution and highly specialised conditions
+      that significantly limit practical risk in most environments.
+    commentary: |
+      Affected Windows systems were identified as lacking one or more
+      mitigations for speculative execution vulnerabilities. The specific
+      vulnerabilities and mitigation status vary between systems and should
+      be confirmed using the Nessus plugin output.
+
+      Speculative execution vulnerabilities arise from processor performance
+      optimisations and can, under specific conditions, allow an attacker to
+      infer sensitive information through side-channel techniques. This class
+      includes issues commonly referred to as Spectre, Meltdown,
+      Microarchitectural Data Sampling (MDS), and Branch History Injection
+      (BHI).
+
+      Exploitation typically requires local code execution and precise control
+      over system behaviour. The practical risk depends on the environment
+      and is particularly relevant where untrusted workloads share hardware,
+      such as multi-tenant cloud systems or containerised platforms.
+    solution: |
+      To maintain alignment with vendor guidance and best practices:
+
+      - Apply operating system and firmware updates where available.
+      - Ensure CPU microcode updates are installed and kept up to date.
+      - Follow vendor guidance regarding mitigation settings and performance
+        trade-offs.
+    references:
+      - https://learn.microsoft.com/en-us/azure/virtual-machines/mitigate-se
+      - https://github.com/microsoft/SpeculationControl
+      - https://eitca.org/cybersecurity/eitc-is-acss-advanced-computer-systems-security/timing-attacks/cpu-timing-attacks/examination-review-cpu-timing-attacks/what-is-speculative-execution-and-how-does-it-contribute-to-the-vulnerability-of-modern-processors-to-timing-attacks-like-spectre/
+      - https://nvd.nist.gov/vuln/detail/cve-2022-0001
+
+  unquoted_service_paths:
+    id: COMMON-002
+    title: Unquoted Windows Service Paths
+    plugin_ids:
+      - "63155"
+    severity: scanner
+    severity_justification: |
+      Unquoted service paths alone do not establish exploitability. Consider a
+      downgrade only after validating effective write permissions, service
+      account privileges and service restart conditions on the affected
+      systems.
+    commentary: |
+      Affected Windows systems had services configured with unquoted executable
+      paths containing whitespace. This configuration may introduce a local
+      privilege escalation weakness under certain conditions.
+
+      When a service executable path contains spaces and is not enclosed in
+      quotation marks, Windows may interpret portions of the path as separate
+      executable locations. The operating system may therefore attempt to
+      execute an unintended binary in a parent directory before resolving the
+      intended executable.
+
+      Exploitation depends on local access, effective write permissions at a
+      location considered during path resolution, execution or restart of the
+      affected service, and the privileges assigned to its service account.
+      An unquoted path alone does not demonstrate that these conditions are
+      met.
+
+      Review the affected paths and effective filesystem permissions for each
+      system. Validation of a sample should not be treated as confirmation
+      that all affected systems are similarly protected. Correct the service
+      configurations to avoid relying on permissions as a compensating control.
+    solution: |
+      Ensure Windows service executable paths containing whitespace are enclosed
+      in quotation marks:
+
+      - Review affected service configurations and correct executable paths in
+        the Windows Registry under
+        `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services`, keeping any
+        service arguments outside the executable path's quotation marks.
+      - Restrict write and modify access to service executables and their
+        parent directories to authorised accounts.
+      - Apply least privilege to service accounts and prioritise services
+        running with elevated privileges.
+      - Test any automated or manual changes in a controlled environment before
+        deployment.
+      - Verify affected services operate correctly after remediation and
+        periodically review their configurations.
+    references:
+      - https://docs.specterops.io/ghostpack-docs/SharpUp-mdx/checks/unquotedservicepath
+      - https://github.com/VectorBCO/windows-path-enumerate/
+
+  windows_update_reboot:
+    id: COMMON-003
+    title: Windows Update Reboot Required
+    plugin_ids:
+      - "35453"
+    severity: scanner
+    severity_justification: |
+      Consider a Low rating where manual validation confirms that the pending
+      reboot follows recent updates and is consistent with the normal patch
+      deployment schedule. Assess the duration of the pending restart and any
+      incomplete security updates before downgrading.
+    commentary: |
+      Registry entries on the affected Windows systems indicated that one or
+      more updates require a restart to complete installation. Until the
+      restart occurs, some update components or security fixes may remain
+      unapplied, potentially leaving systems exposed to vulnerabilities that
+      the updates were intended to address.
+
+      Delays in completing update installations may prolong exposure to known
+      security weaknesses and reduce assurance that security patches have been
+      fully applied. Pending restarts outstanding for extended periods may also
+      indicate weaknesses in patch management and maintenance procedures.
+
+      A pending restart does not by itself establish that a vulnerability is
+      exploitable. Review the update history, pending restart indicators and
+      maintenance schedule on affected systems to determine whether the
+      observation reflects normal deployment activity or a prolonged delay.
+    solution: |
+      Ensure systems are restarted promptly following Windows Update
+      installations to complete pending updates and apply security fixes:
+
+      - Schedule restarts within approved maintenance windows to minimise
+        operational disruption.
+      - Configure Windows Update and Group Policy to manage automatic restarts
+        outside business hours where operationally feasible.
+      - Monitor pending restart requirements and address them within defined
+        patch management timeframes.
+      - Verify that updates are fully applied and pending reboot indicators
+        have cleared following each restart.
+      - Periodically review update and restart policies against organisational
+        security and operational requirements.
+    references:
+      - https://docs.microsoft.com/en-us/windows/deployment/update/waas-restart
+
+  hsts_missing:
+    id: COMMON-004
+    title: HTTP Strict Transport Security Not Configured
+    plugin_ids:
+      - "84502"
+    severity:
+      internal: Informational
+      external: scanner
+    severity_justification:
+      internal: |
+        The platform's default Low rating can be reduced to Informational for
+        an internal assessment. The absence of HSTS does not necessarily
+        indicate a meaningful or exploitable risk in an internal assessment,
+        particularly for hosts that do not serve active web applications. The
+        control is intended to protect user-initiated HTTPS sessions against
+        downgrade and interception attacks, which are primarily relevant to
+        externally exposed services.
+    commentary: |
+      Affected HTTPS services did not implement the HTTP Strict Transport
+      Security (HSTS) response header.
+
+      HSTS instructs compliant browsers to interact with a website exclusively
+      over HTTPS for a defined period. Once a browser receives a valid HSTS
+      policy over HTTPS, it records the policy and upgrades subsequent
+      connections to HTTPS.
+
+      Without HSTS, an attacker in an adversary-in-the-middle position may be
+      able to influence a browser into using an unencrypted connection before
+      it is redirected to HTTPS. HSTS does not replace TLS and, unless a domain
+      is preloaded, does not protect the first connection before a browser has
+      received a valid policy.
+
+      Implementing HSTS helps protect subsequent browser connections and
+      reduces reliance on users recognising insecure connection attempts.
+    solution: |
+      Enforce secure HTTPS-only access across applicable web services:
+
+      - Configure the HSTS response header on HTTPS-enabled web services.
+      - Set an appropriate `max-age` value for the required enforcement period.
+      - Use `includeSubDomains` only where all subdomains support HTTPS and are
+        intended to be accessed securely.
+      - Review HTTP dependencies and remove unnecessary unencrypted access.
+      - Consider HSTS preloading only where the domain and its subdomains meet
+        browser preload requirements.
+    references:
+      - https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html
+      - https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/
+
+  telnet:
+    id: COMMON-005
+    title: Telnet Service Detected
+    plugin_ids:
+      - "10281"
+    severity: Low
+    severity_justification: |
+      Successful exploitation requires an attacker to have access to the
+      network path between the client and server. Consider this rating where no
+      credential interception, unauthorised access or practical exploitation
+      was demonstrated during testing.
+    commentary: |
+      Telnet services were identified on affected hosts. Telnet can provide
+      remote command-line access to network-connected systems and devices.
+
+      Telnet is considered insecure because it normally transmits
+      communications, including authentication credentials and session data,
+      in plaintext. An attacker positioned to intercept network traffic may
+      therefore be able to capture sensitive information, including usernames,
+      passwords and commands.
+
+      Telnet does not provide built-in encryption or cryptographic integrity
+      protection, leaving communications vulnerable to interception and
+      manipulation. These limitations make Telnet unsuitable for secure remote
+      administration, particularly across shared or untrusted networks.
+    solution: |
+      Disable Telnet where it is not operationally required. Replace it with
+      Secure Shell (SSH) for remote administration where possible.
+
+      Where Telnet cannot be disabled due to operational or compatibility
+      requirements, implement compensating controls:
+
+      - Restrict access to authorised management hosts and networks using
+        firewall rules or access control lists.
+      - Prevent access from untrusted networks and isolate management traffic
+        from general user traffic.
+      - Where feasible, use an encrypted management channel, such as a VPN,
+        between authorised administrators and affected devices.
+      - Periodically review Telnet usage and configurations for unnecessary
+        exposure and opportunities to migrate to SSH.
+    references:
+      - https://www.ncsc.gov.uk/collection/secure-system-administration/protect-your-administration-interfaces
+      - https://www.ncsc.gov.uk/blog-post/protect-your-management-interfaces
+      - https://datatracker.ietf.org/doc/html/rfc854
+      - https://datatracker.ietf.org/doc/html/rfc4251
+      - https://www.geeksforgeeks.org/computer-networks/difference-ssh-telnet/
+
+  tftp:
+    id: COMMON-006
+    title: TFTP Service Detected
+    plugin_ids:
+      - "11819"
+    severity: scanner
+    severity_justification: |
+      TFTP detection alone does not demonstrate unauthorised file access or
+      upload capability. Review service exposure and the results of authorised
+      validation before adjusting the severity.
+    commentary: |
+      Trivial File Transfer Protocol (TFTP) services were identified on affected
+      hosts. TFTP is a simple UDP-based file transfer protocol commonly used
+      for device provisioning, firmware distribution and network boot
+      operations.
+
+      TFTP does not provide built-in authentication or encryption. Accessible
+      services may allow unauthorised users to retrieve files when valid
+      filenames are known or guessed, potentially exposing configuration
+      information or other sensitive data. Uploads may also be possible where
+      the service is configured to permit them.
+
+      Review the exposure and permissions of each service and validate whether
+      unauthorised file retrieval or upload is possible. Results from a sample
+      should not be assumed to apply to every affected service.
+    solution: |
+      Review and secure the identified TFTP services:
+
+      - Disable services that are no longer required.
+      - Restrict access to authorised hosts and network segments using firewall
+        rules or access control lists.
+      - Review directories and permissions so only necessary files are
+        available and sensitive information cannot be retrieved by
+        unauthorised users.
+      - Restrict file uploads and prevent unauthorised modification or creation
+        of files.
+      - Where feasible, replace TFTP with authenticated and encrypted
+        alternatives such as SFTP, SCP or HTTPS.
+      - Periodically review configurations, permitted access and available files.
+    references:
+      - https://www.ibm.com/docs/en/i/7.4.0?topic=server-securing-tftp
+
+  snmp:
+    id: COMMON-007
+    title: SNMP Information Exposure and Configuration Weaknesses
+    plugin_ids:
+      - "10546"
+      - "10547"
+      - "10548"
+      - "10550"
+      - "34022"
+      - "41028"
+    severity: Low
+    severity_justification: |
+      Assess the information disclosed, community permissions and service
+      exposure when reviewing this rating. Where validation confirms that no
+      write access, configuration modification, unauthorised access or system
+      compromise was demonstrated, a Low rating may be appropriate.
+    commentary: |
+      Simple Network Management Protocol (SNMP) services were identified on
+      affected hosts. SNMP is used to monitor and manage network devices and
+      systems.
+
+      {observations}
+
+      SNMPv1 and SNMPv2c use community strings for access control and do not
+      provide encryption or cryptographic integrity protection. The disclosed
+      information may assist an attacker in mapping infrastructure and
+      identifying devices, accounts, services or configuration details.
+
+      Review the plugin output and validate the affected services to determine
+      the information exposed, supported protocol versions, community
+      permissions and any additional impact.
+    plugin_commentary:
+      "10546": Some affected services disclosed user account names.
+      "10547": Some affected services disclosed running service names.
+      "10548": Some affected services disclosed shared resource names.
+      "10550": Some affected services disclosed running processes.
+      "34022": Some affected services disclosed routing information.
+      "41028": Some affected services accepted a default community string; review the plugin output to confirm its value and permissions.
+    solution: |
+      Disable SNMP where it is not operationally required. Otherwise:
+
+      - Migrate to SNMPv3 with authentication and encryption (`authPriv`) and
+        disable SNMPv1 and SNMPv2c wherever possible.
+      - Restrict access to authorised management systems and networks using
+        firewall rules and access control lists.
+      - Replace default or commonly known community strings, such as `public`,
+        with strong, unique values where legacy versions must remain enabled.
+      - Limit access to Management Information Base data to what is needed
+        for legitimate monitoring and management.
+      - Monitor SNMP activity for unauthorised access, unusual queries and
+        potential misconfigurations.
+      - Periodically review SNMP configurations and remove unnecessary access,
+        legacy protocols and excessive information exposure.
+    references:
+      - https://www.cisa.gov/news-events/alerts/2017/06/05/reducing-risk-snmp-abuse
+      - https://www.cisco.com/c/en/us/support/docs/ip/simple-network-management-protocol-snmp/20370-snmpsecurity-20370.html

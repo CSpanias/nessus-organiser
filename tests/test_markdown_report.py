@@ -2,6 +2,7 @@ import unittest
 
 from nessus_organiser.content.loader import (
     load_closure_content,
+    load_common_content,
     load_patch_management_content,
     load_ssh_content,
     load_tls_content,
@@ -30,7 +31,7 @@ class MarkdownReportTests(unittest.TestCase):
 
         for loader in (
             load_tls_content, load_patch_management_content, load_ssh_content,
-            load_closure_content,
+            load_closure_content, load_common_content,
         ):
             with self.subTest(content=loader.__name__):
                 self.assertEqual(set(references(loader())) - _REFERENCE_LABELS.keys(), set())

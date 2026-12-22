@@ -83,6 +83,11 @@ def load_ssh_content() -> dict:
     return _load_content("ssh.yml")
 
 
+def load_common_content() -> dict:
+    """Load common finding definitions."""
+    return _load_content("common.yml")
+
+
 def load_closure_content() -> dict:
     """Load scope-specific closure review definitions."""
     return _load_content("closure.yml")

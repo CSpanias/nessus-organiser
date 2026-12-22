@@ -5,10 +5,8 @@ Apply TLS-specific analysis and contextualisation to
 consultant-facing findings.
 """
 
+from nessus_organiser.common.severity import SEVERITY_ORDER
 from nessus_organiser.models.finding import Finding
-
-
-SEVERITY_ORDER = ("Informational", "Low", "Medium", "High", "Critical")
 
 
 def analyse_tls_finding(

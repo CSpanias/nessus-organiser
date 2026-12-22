@@ -13,6 +13,7 @@ Currently supported report types include:
 - TLS Reviews
 - Patch Management Reviews
 - SSH Reviews
+- Common Findings in combined reports
 - Internal finding closure reviews
 
 ## Installation
@@ -132,6 +133,15 @@ after the report) also fail explicitly. The source file is never modified.
 - Identify SSH cryptographic hardening weaknesses
 - Consolidate related findings into root-cause observations
 
+### Common Findings
+
+- Include recognised common findings in a separate combined-report tab
+- Group speculative execution checks into one informational finding
+- Preserve Nessus severity for unquoted service paths and pending reboots, with
+  guidance for reviewing possible downgrades
+- Rate missing HSTS informational internally and retain Nessus severity externally
+- Rate detected Telnet services Low with a reviewable severity justification
+
 ### Finding Closure Reviews
 
 - Suggest internal-scope closure justifications for selected Nessus plugin IDs
@@ -139,8 +149,9 @@ after the report) also fail explicitly. The source file is never modified.
 - Include each plugin's references alongside its closure justification
 - Copy each closure justification without its evidence or references
 - Currently recognise plugins 10114 (ICMP Timestamp Request Remote Date
-  Disclosure), 10884 (NTP Server Detection), and 35371 (DNS hostname.bind
-  hostname disclosure) for internal assessments only
+  Disclosure), 10884 (NTP Server Detection), 35371 (DNS hostname.bind
+  hostname disclosure), 76474 (SNMP reflection) and 10969 (SNMP Cisco device
+  model disclosure) for internal assessments only
 
 ### Reporting
 
@@ -158,7 +169,7 @@ URLs, labels are inferred from the URL rather than fetched from the page.
 ## Supported Plugin IDs
 
 The tables below list the Nessus plugin IDs recognised by each report module.
-TLS and SSH reviews are driven by explicit plugin IDs. Patch Management
+TLS, SSH and Common Findings are driven by explicit plugin IDs. Patch Management
 Reviews are primarily keyword-driven, so their table lists only the IDs that
 are matched or excluded explicitly rather than an exhaustive list.
 
@@ -185,6 +196,18 @@ are matched or excluded explicitly rather than an exhaustive list.
 | Weak Diffie-Hellman Parameters | 83875 |
 | Weak Diffie-Hellman Key Validation | 53360 |
 | Anonymous Cipher Suites | 31705 |
+
+### Common Findings
+
+| Finding | Plugin IDs |
+|---------|------------|
+| Incomplete Speculative Execution Mitigations | 132101, 302873 |
+| Unquoted Windows Service Paths | 63155 |
+| Windows Update Reboot Required | 35453 |
+| HTTP Strict Transport Security Not Configured | 84502 |
+| Telnet Service Detected | 10281 |
+| TFTP Service Detected | 11819 |
+| SNMP Information Exposure and Configuration Weaknesses | 10546, 10547, 10548, 10550, 34022, 41028 |
 
 ### Patch Management Reviews
 
@@ -241,7 +264,7 @@ nessus-organiser patching -S internal internal.nessus
 # Generate an SSH Report
 nessus-organiser ssh -S internal internal.nessus
 
-# Generate one combined report, including closure review when applicable
+# Generate one combined report, including common findings and closure review when applicable
 nessus-organiser all -S internal internal.nessus
 
 # Combine multiple scans in one report (also supported by individual commands)
@@ -265,9 +288,9 @@ nessus-organiser closure --list-plugin-ids
 
 `-S` / `--scope` is required for every scan command and must be either
 `internal` or `external`. The closure report contains suggestions for
-manual review, not automatic changes to findings. Plugins 10114, 10884 and
-35371 have internal justifications only; no external closure suggestions are
-generated for them. A closure report is created only when a rule applies to the
+manual review, not automatic changes to findings. Plugins 10114, 10884, 35371,
+76474 and 10969 have internal justifications only; no external closure
+suggestions are generated for them. A closure report is created only when a rule applies to the
 selected scope and at least one matching plugin is found.
 
 Patch Management reports show severity distribution for all vulnerabilities

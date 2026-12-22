@@ -9,13 +9,14 @@ from pathlib import Path
 
 from rich.console import Console
 
-from nessus_organiser.analysis.tls import SEVERITY_ORDER, analyse_tls_finding
+from nessus_organiser.analysis.tls import analyse_tls_finding
 from nessus_organiser.common.counting import (
     count_analysed_plugins,
     count_categories,
     count_findings,
 )
 from nessus_organiser.common.progress import load_scan
+from nessus_organiser.common.severity import SEVERITY_ORDER
 from nessus_organiser.content.loader import load_tls_content
 from nessus_organiser.findings.factory import build_findings
 from nessus_organiser.organising.tls import organise_tls, build_evidence

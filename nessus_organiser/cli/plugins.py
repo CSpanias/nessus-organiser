@@ -6,7 +6,9 @@ List the Nessus plugin IDs recognised by each report module.
 
 from nessus_organiser.common.exclusions import GLOBAL_EXCLUDED_PLUGIN_IDS
 from nessus_organiser.common.tables import print_table
-from nessus_organiser.content.loader import load_closure_content, load_ssh_content, load_tls_content
+from nessus_organiser.content.loader import (
+    load_closure_content, load_common_content, load_ssh_content, load_tls_content,
+)
 from nessus_organiser.rules.patching import (
     PATCH_MANAGEMENT_RULES,
     PATCHING_EXCLUDED_PLUGIN_IDS,
@@ -85,6 +87,8 @@ def run(module: str | None = None) -> None:
     print()
     _print_tls()
     print()
+    _print_common()
+    print()
     _print_patching()
     print()
     _print_closure()
@@ -125,6 +129,20 @@ def _print_closure() -> None:
     print_table(
         title="Closure Review Plugin IDs",
         columns=["Plugin ID", "Finding", "Scope"],
+        rows=rows,
+    )
+
+
+def _print_common() -> None:
+    definitions = load_common_content()["findings"]
+    rows = [
+        (plugin_id, definition["title"])
+        for definition in definitions.values()
+        for plugin_id in _sorted_ids(definition["plugin_ids"])
+    ]
+    print_table(
+        title="Common Findings Plugin IDs",
+        columns=["Plugin ID", "Finding"],
         rows=rows,
     )
 

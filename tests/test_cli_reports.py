@@ -88,7 +88,7 @@ class CliReportTests(unittest.TestCase):
             self.assertRegex(
                 plain, r"✓ Done[^\r\n]*\n[ \t]*\n\r?Analysing TLS findings"
             )
-            self.assertRegex(plain, r"Reports complete[^\r\n]*100% 4/4")
+            self.assertRegex(plain, r"Reports complete[^\r\n]*100% 5/5")
             self.assertEqual(plain.count("HTML Output"), 1)
             self.assertLess(plain.rindex("Reports complete"), plain.index("Assessment Complete"))
 
@@ -267,10 +267,11 @@ class CliReportTests(unittest.TestCase):
              patch.object(all_reports.tls, "analyse", return_value=None) as tls, \
              patch.object(all_reports.patching, "analyse", return_value=None) as patching, \
              patch.object(all_reports.ssh, "analyse", return_value=None) as ssh, \
+             patch.object(all_reports.common, "analyse", return_value=None) as common, \
              patch.object(all_reports.closure, "analyse", return_value=None) as closure:
             all_reports.run(Path("scan.nessus"), "internal")
         load.assert_called_once_with(Path("scan.nessus"), exclude_ips=None)
-        for command in (tls, patching, ssh, closure):
+        for command in (tls, patching, ssh, common, closure):
             self.assertIs(command.call_args.args[0], findings)
 
     def test_multiple_scans_deduplicate_services_and_keep_distinct_ports(self) -> None:
@@ -684,6 +685,103 @@ class CliReportTests(unittest.TestCase):
             self.assertIn("Analysis Summary", result.stdout)
             self.assertIn("Parsed Plugins: 1", result.stdout)
             self.assertIn("Matched Plugins: 1", result.stdout)
+
+    def test_common_findings_appear_in_combined_tab_with_scope_severity(self) -> None:
+        items = "".join(
+            f'<ReportItem pluginID="{plugin_id}" pluginName="Test" severity="{severity}" '
+            'port="443" protocol="tcp">'
+            '<solution>Review the configuration.</solution></ReportItem>'
+            for plugin_id, severity in (
+                ("132101", "2"), ("302873", "2"), ("63155", "3"), ("35453", "3")
+            )
+        )
+        items += '<ReportItem pluginID="84502" pluginName="HSTS" severity="1" port="443" protocol="tcp"/>'
+        items += '<ReportItem pluginID="10281" pluginName="Telnet" severity="0" port="23" protocol="tcp"/>'
+        items += '<ReportItem pluginID="11819" pluginName="TFTP" severity="0" port="69" protocol="udp"/>'
+        items += '<ReportItem pluginID="41028" pluginName="SNMP" severity="2" port="161" protocol="udp"/>'
+        items += '<ReportItem pluginID="76474" pluginName="SNMP reflection" severity="2" port="161" protocol="udp"/>'
+        items += '<ReportItem pluginID="10969" pluginName="SNMP Cisco" severity="1" port="161" protocol="udp"/>'
+        xml = (
+            '<NessusClientData_v2><Report><ReportHost name="example.test">'
+            + items + '</ReportHost></Report></NessusClientData_v2>'
+        )
+        for scope, hsts_severity in (("internal", "Informational"), ("external", "Low")):
+            with self.subTest(scope=scope), tempfile.TemporaryDirectory() as directory:
+                base = Path(directory)
+                (base / "scan.nessus").write_text(xml, encoding="utf-8")
+                result = self.run_cli(directory, "all", "-S", scope, "scan.nessus")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                html = self.only_report(base, "nessus-review").read_text(encoding="utf-8")
+                self.assertIn(">Common Findings</button>", html)
+                self.assertNotIn(">Patch Management</button>", html)
+                severity = html.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
+                cards = re.findall(r'<article class="finding".*?</article>', severity, re.S)
+                self.assertEqual(len(cards), 7)
+                spec = next(card for card in cards if "Incomplete Speculative Execution Mitigations" in card)
+                self.assertIn("132101 302873", spec)
+                self.assertIn("<strong>Severity:</strong> Informational", spec)
+                hsts = next(card for card in cards if "HTTP Strict Transport Security Not Configured" in card)
+                self.assertIn(f"<strong>Severity:</strong> {hsts_severity}", hsts)
+                self.assertEqual("default Low rating" in hsts, scope == "internal")
+                for title in ("Unquoted Windows Service Paths", "Windows Update Reboot Required"):
+                    card = next(card for card in cards if title in card)
+                    self.assertIn("<strong>Severity:</strong> High", card)
+                telnet = next(card for card in cards if "Telnet Service Detected" in card)
+                self.assertIn("10281", telnet)
+                self.assertIn("<strong>Severity:</strong> Low", telnet)
+                tftp = next(card for card in cards if "TFTP Service Detected" in card)
+                self.assertIn("11819", tftp)
+                self.assertIn("<strong>Severity:</strong> Informational", tftp)
+                snmp = next(card for card in cards if "SNMP Information Exposure and Configuration Weaknesses" in card)
+                self.assertIn("41028", snmp)
+                self.assertNotIn("76474", snmp)
+                self.assertIn("<strong>Severity:</strong> Low", snmp)
+                self.assertEqual(">Closure</button>" in html, scope == "internal")
+                if scope == "internal":
+                    for plugin_id, expected in (
+                        ("76474", "reflection/amplification source in DDoS attacks"),
+                        ("10969", "No sensitive information, credentials, configuration data"),
+                    ):
+                        card = next(
+                            card for card in re.findall(r'<article class="finding">.*?</article>', html, re.S)
+                            if f"Nessus {plugin_id}</span>" in card
+                        )
+                        self.assertIn("Use the following only where confirmed by assessment evidence", card)
+                        self.assertIn(expected, " ".join(card.split()))
+                        self.assertIn(f"https://www.tenable.com/plugins/nessus/{plugin_id}", card)
+                self.assertNotIn("example.test", html)
+
+    def test_global_plugin_list_includes_common_findings(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_cli(directory, "--list-plugin-ids")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Common Findings Plugin IDs", result.stdout)
+        for plugin_id in (
+            "132101", "302873", "63155", "35453", "84502", "10281", "11819",
+            "10546", "10547", "10548", "10550", "34022", "41028", "76474", "10969",
+        ):
+            self.assertIn(plugin_id, result.stdout)
+
+    def test_snmp_reflection_is_only_in_internal_closure_tab(self) -> None:
+        xml = (
+            '<NessusClientData_v2><Report><ReportHost name="example.test">'
+            '<ReportItem pluginID="76474" pluginName="SNMP reflection" '
+            'severity="2" port="161" protocol="udp"/>'
+            '</ReportHost></Report></NessusClientData_v2>'
+        )
+        for scope in ("internal", "external"):
+            with self.subTest(scope=scope), tempfile.TemporaryDirectory() as directory:
+                base = Path(directory)
+                (base / "scan.nessus").write_text(xml, encoding="utf-8")
+                result = self.run_cli(directory, "all", "-S", scope, "scan.nessus")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if scope == "internal":
+                    report = self.only_report(base, "nessus-review").read_text(encoding="utf-8")
+                    self.assertIn(">Closure</button>", report)
+                    self.assertNotIn(">Common Findings</button>", report)
+                    self.assertIn("Nessus 76474", report)
+                else:
+                    self.assertEqual(self.reports(base, "nessus-review"), [])
 
     def test_combined_summary_uses_collision_resolved_filename(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

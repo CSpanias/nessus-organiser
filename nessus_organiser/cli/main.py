@@ -74,7 +74,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="nessus-organiser",
         description=(
-            "Generate TLS, Patch Management, SSH and closure review reports "
+            "Generate TLS, Patch Management, SSH, Common Findings and closure review reports "
             "from Nessus (.nessus) scan files, or split scans for upload."
         ),
         formatter_class=CustomFormatter,

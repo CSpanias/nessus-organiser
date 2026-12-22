@@ -5,6 +5,7 @@ from html import unescape
 from pathlib import Path
 
 from nessus_organiser.analysis.tls import analyse_tls_finding
+from nessus_organiser.cli.common import analyse as analyse_common_report
 from nessus_organiser.cli.tls import analyse as analyse_tls_report
 from nessus_organiser.content.loader import load_closure_content, load_patch_management_content, load_tls_content
 from nessus_organiser.findings.factory import build_finding, build_findings
@@ -33,6 +34,131 @@ def copy_payloads(report: str) -> dict[str, str]:
 
 
 class HtmlReportTests(unittest.TestCase):
+    def test_common_speculative_plugins_group_with_informational_rating(self) -> None:
+        for plugin_ids in (("132101",), ("302873",), ("132101", "302873")):
+            for scope in ("internal", "external"):
+                with self.subTest(plugin_ids=plugin_ids, scope=scope):
+                    plugins = [plugin(plugin_id, "Speculative execution") for plugin_id in plugin_ids]
+                    report = analyse_common_report(plugins, scope)
+                    self.assertIsNotNone(report)
+                    self.assertEqual(len(report.findings), 1)
+                    finding = report.findings[0]
+                    self.assertEqual(finding.severity, "Informational")
+                    self.assertEqual({p.plugin_id for p in finding.affected_plugins}, set(plugin_ids))
+                    self.assertIn("local code execution", finding.severity_justification)
+                    self.assertIn("vary between systems", finding.commentary)
+                    self.assertEqual(len(finding.references), 4)
+
+    def test_common_findings_preserve_scanner_severity_and_review_guidance(self) -> None:
+        service_low = plugin("63155", "Unquoted paths")
+        service_low.severity = "Low"
+        service_high = plugin("63155", "Unquoted paths")
+        reboot = plugin("35453", "Pending reboot")
+        reboot.severity = "Medium"
+        report = analyse_common_report([service_low, service_high, reboot], "internal")
+        self.assertIsNotNone(report)
+        by_category = {finding.category: finding for finding in report.findings}
+        service = by_category["unquoted_service_paths"]
+        pending = by_category["windows_update_reboot"]
+        self.assertEqual(service.severity, "High")
+        self.assertEqual(pending.severity, "Medium")
+        self.assertIn("Consider a downgrade only after", " ".join(service.severity_justification.split()))
+        self.assertIn("Consider a Low rating where manual validation confirms", " ".join(pending.severity_justification.split()))
+        self.assertNotIn("host.test", service.commentary + pending.commentary)
+        html = render_html(
+            build_report_sections(report.findings, report.title),
+            grouped=True, show_severity=True, references_in_remediation=True,
+        )
+        self.assertIn("<strong>Severity:</strong> High", html)
+        self.assertIn("<strong>Severity:</strong> Medium", html)
+        self.assertIn("63155", html)
+        self.assertIn("35453", html)
+        self.assertIn("https://docs.specterops.io/ghostpack-docs/SharpUp-mdx/checks/unquotedservicepath", html)
+        self.assertIn("https://docs.microsoft.com/en-us/windows/deployment/update/waas-restart", html)
+        self.assertIn("quotation marks", copy_payloads(html)["remediation"])
+        self.assertIn("severity justification for Windows Update Reboot Required", copy_payloads(html))
+
+    def test_common_report_skips_unmatched_plugins_and_rejects_invalid_scope(self) -> None:
+        self.assertIsNone(analyse_common_report([plugin("999", "Unrelated")], "internal"))
+        with self.assertRaisesRegex(ValueError, "Unknown assessment scope"):
+            analyse_common_report([], "unknown")
+
+    def test_hsts_internal_downgrade_and_external_scanner_rating(self) -> None:
+        hsts = plugin("84502", "HSTS missing")
+        hsts.severity = "Low"
+        for scope, severity in (("internal", "Informational"), ("external", "Low")):
+            with self.subTest(scope=scope):
+                report = analyse_common_report([hsts], scope)
+                self.assertIsNotNone(report)
+                finding = report.findings[0]
+                self.assertEqual(finding.severity, severity)
+                self.assertEqual(bool(finding.severity_justification), scope == "internal")
+                html = render_html(
+                    build_report_sections(report.findings, report.title),
+                    grouped=True, show_severity=True, references_in_remediation=True,
+                )
+                self.assertIn(f"<strong>Severity:</strong> {severity}", html)
+                self.assertIn("84502", html)
+                self.assertIn("includeSubDomains", html)
+                self.assertIn("https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html", html)
+                if scope == "internal":
+                    self.assertIn("default Low rating", html)
+                    self.assertIn(
+                        "severity justification for HTTP Strict Transport Security Not Configured",
+                        copy_payloads(html),
+                    )
+
+    def test_telnet_report_rates_low_and_contains_guidance(self) -> None:
+        telnet = plugin("10281", "Telnet")
+        telnet.severity = "Informational"
+        report = analyse_common_report([telnet], "internal")
+        self.assertIsNotNone(report)
+        finding = report.findings[0]
+        self.assertEqual(finding.severity, "Low")
+        self.assertIn("plaintext", finding.commentary)
+        self.assertIn("Secure Shell (SSH)", finding.solution)
+        self.assertIn("no credential interception", " ".join(finding.severity_justification.split()))
+        self.assertEqual(len(finding.references), 5)
+
+    def test_tftp_report_does_not_assume_validation(self) -> None:
+        tftp = plugin("11819", "TFTP")
+        tftp.severity = "Informational"
+        report = analyse_common_report([tftp], "internal")
+        self.assertIsNotNone(report)
+        finding = report.findings[0]
+        self.assertEqual(finding.severity, "Informational")
+        self.assertIn("does not demonstrate", finding.severity_justification)
+        self.assertIn("should not be assumed", " ".join(finding.commentary.split()))
+        self.assertIn("Restrict file uploads", finding.solution)
+        self.assertEqual(finding.references, ["https://www.ibm.com/docs/en/i/7.4.0?topic=server-securing-tftp"])
+
+    def test_snmp_commentary_only_claims_observed_plugin_behaviour(self) -> None:
+        cases = {
+            "10546": "disclosed user account names",
+            "10547": "disclosed running service names",
+            "10548": "disclosed shared resource names",
+            "10550": "disclosed running processes",
+            "34022": "disclosed routing information",
+            "41028": "accepted a default community string",
+        }
+        for plugin_id, expected in cases.items():
+            with self.subTest(plugin_id=plugin_id):
+                report = analyse_common_report([plugin(plugin_id, "SNMP")], "internal")
+                self.assertIsNotNone(report)
+                finding = report.findings[0]
+                self.assertEqual(finding.severity, "Low")
+                self.assertIn(expected, " ".join(finding.commentary.split()))
+                self.assertNotIn("{observations}", finding.commentary)
+                if plugin_id != "41028":
+                    self.assertNotIn("accepted a default community string", finding.commentary)
+                self.assertNotIn("reflected denial-of-service attacks", finding.commentary)
+        report = analyse_common_report([plugin(plugin_id, "SNMP") for plugin_id in cases], "external")
+        self.assertIsNotNone(report)
+        self.assertEqual(len(report.findings), 1)
+        for expected in cases.values():
+            self.assertIn(expected, " ".join(report.findings[0].commentary.split()))
+        self.assertIsNone(analyse_common_report([plugin("76474", "SNMP reflection")], "internal"))
+
     def test_patch_report_preserves_remediation_statistics_and_references(self) -> None:
         content = load_patch_management_content()
         findings = build_findings(

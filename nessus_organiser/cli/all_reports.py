@@ -14,6 +14,7 @@ from pathlib import Path
 
 from nessus_organiser.cli import patching
 from nessus_organiser.cli import closure
+from nessus_organiser.cli import common
 from nessus_organiser.cli import ssh
 from nessus_organiser.cli import tls
 from nessus_organiser.common.progress import load_scan, report_progress
@@ -55,7 +56,7 @@ def run(
     if progress.console.is_terminal:
         progress.console.print()
     with progress:
-        task = progress.add_task("Analysing TLS findings...", total=4)
+        task = progress.add_task("Analysing TLS findings...", total=5)
         console = progress.console if progress.console.is_terminal else None
         report = tls.analyse(plugin_findings, scope)
         if report:
@@ -68,6 +69,10 @@ def run(
             reports.append(report)
         progress.update(task, advance=1, description="Analysing SSH findings...", refresh=True)
         report = ssh.analyse(plugin_findings, scope)
+        if report:
+            reports.append(report)
+        progress.update(task, advance=1, description="Analysing common findings...", refresh=True)
+        report = common.analyse(plugin_findings, scope)
         if report:
             reports.append(report)
         progress.update(task, advance=1, description="Analysing closure findings...", refresh=True)

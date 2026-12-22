@@ -38,3 +38,31 @@ plugins:
       references:
         - https://www.tenable.com/plugins/nessus/35371
         - https://www.rfc-editor.org/rfc/rfc4892
+
+  "76474":
+    title: SNMP GETBULK Reflection Denial of Service
+    internal:
+      commentary: |
+        Use the following only where confirmed by assessment evidence:
+
+        This finding relates solely to the potential use of the SNMP service as
+        a reflection/amplification source in DDoS attacks against third-party
+        systems. No impact to the assessed internal environment was identified,
+        and no information disclosure or compromise of the affected hosts was
+        demonstrated.
+
+      references:
+        - https://www.tenable.com/plugins/nessus/76474
+
+  "10969":
+    title: SNMP Cisco Device Model Disclosure
+    internal:
+      commentary: |
+        Use the following only where confirmed by assessment evidence:
+
+        No sensitive information, credentials, configuration data, or
+        management access were disclosed, and the behaviour is consistent with
+        the normal operation of SNMP services.
+
+      references:
+        - https://www.tenable.com/plugins/nessus/10969
