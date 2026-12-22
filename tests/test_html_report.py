@@ -208,6 +208,84 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("Restrict file uploads", finding.solution)
         self.assertEqual(finding.references, ["https://www.ibm.com/docs/en/i/7.4.0?topic=server-securing-tftp"])
 
+    def test_vnc_commentary_tracks_reported_security_types(self) -> None:
+        cases = (
+            ("2 (VNC authentication)", ("VNC Authentication (Security Type 2)",),
+             ("Tight (Security Type 16)",)),
+            ("16 (Tight)", ("Tight (Security Type 16)",),
+             ("VNC Authentication (Security Type 2)",)),
+            ("2 (VNC authentication)\n16 (Tight)",
+             ("VNC Authentication (Security Type 2)", "Tight (Security Type 16)"), ()),
+            ("99 (Other method)", ("Security Type 99 (reported as Other method)",),
+             ("VNC Authentication (Security Type 2)", "Tight (Security Type 16)")),
+            ("", ("Security types could not be determined", "Review the plugin output"),
+             ("VNC Authentication (Security Type 2)", "Tight (Security Type 16)")),
+            ("5900 (tcp)", ("Security types could not be determined",), ("Security Type 5900",)),
+            ("256 (invalid)", ("Security types could not be determined",), ("Security Type 256",)),
+        )
+        for scope in ("internal", "external"):
+            for output, present, absent in cases:
+                with self.subTest(scope=scope, output=output):
+                    vnc = plugin("65792", "Unencrypted VNC")
+                    vnc.plugin_output = output
+                    report = analyse_common_report([vnc], scope)
+                    self.assertIsNotNone(report)
+                    finding = report.findings[0]
+                    self.assertEqual(finding.severity, "Informational")
+                    self.assertIn("higher default rating", " ".join(finding.severity_justification.split()))
+                    for text in present:
+                        self.assertIn(text, finding.commentary)
+                    for text in absent:
+                        self.assertNotIn(text, finding.commentary)
+                    self.assertNotIn("{security_type_", finding.commentary)
+                    self.assertIn("$ nmap -Pn -p5900 -sC -sV <target>", finding.commentary)
+                    self.assertNotIn("10.27.0.130", finding.commentary)
+
+    def test_vnc_aggregates_hosts_and_preserves_manual_evidence_placeholder(self) -> None:
+        first = plugin("65792", "VNC")
+        first.plugin_output = "2 (VNC authentication)"
+        second = plugin("65792", "VNC")
+        second.host = "other.test"
+        second.plugin_output = "16 (Tight)"
+        missing = plugin("65792", "VNC")
+        missing.host = "missing.test"
+        report = analyse_common_report([first, second, missing], "internal")
+        self.assertIsNotNone(report)
+        finding = report.findings[0]
+        self.assertIn("VNC Authentication (Security Type 2)", finding.commentary)
+        self.assertIn("Tight (Security Type 16)", finding.commentary)
+        self.assertIn("could not be determined from the plugin output", finding.commentary)
+        self.assertIn("Review the plugin output for each affected service", finding.commentary)
+        self.assertIn("rather than assuming that all services support the same types", " ".join(finding.commentary.split()))
+        html = render_html(
+            build_report_sections(report.findings, report.title),
+            grouped=report.grouped, show_severity=report.show_severity,
+            references_in_remediation=report.references_in_remediation,
+            individual_findings=report.individual_findings,
+        )
+        copies = copy_payloads(html)
+        self.assertIn("$ nmap -Pn -p5900 -sC -sV <target>",
+                      copies["commentary for VNC Unencrypted Communication"])
+        self.assertIn("&lt;target&gt;", html)
+        remediation = copies["remediation for VNC Unencrypted Communication"]
+        self.assertIn("### References\n\n", remediation)
+        self.assertIn("https://discover.realvnc.com/what-is-vnc-remote-access-technology", remediation)
+        self.assertIn("https://vnc.com/vnc-authentication-methods", remediation)
+        self.assertIn("severity justification for VNC Unencrypted Communication", copies)
+
+    def test_vnc_unknown_security_type_name_is_safe_in_html(self) -> None:
+        vnc = plugin("65792", "VNC")
+        vnc.plugin_output = "99 (<img src=x onerror=alert>)"
+        report = analyse_common_report([vnc], "internal")
+        self.assertIsNotNone(report)
+        html = render_html(
+            build_report_sections(report.findings, report.title),
+            grouped=True, show_severity=True, references_in_remediation=True,
+            individual_findings=True,
+        )
+        self.assertIn("Security Type 99", html)
+        self.assertNotIn("<img src=x onerror=alert>", html)
+
     def test_snmp_commentary_only_claims_observed_plugin_behaviour(self) -> None:
         cases = {
             "10546": "disclosed user account names",

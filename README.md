@@ -143,6 +143,8 @@ after the report) also fail explicitly. The source file is never modified.
   guidance for reviewing possible downgrades
 - Rate missing HSTS informational internally and retain Nessus severity externally
 - Rate detected Telnet services Low with a reviewable severity justification
+- Report unencrypted VNC security types from Nessus output and rate them
+  Informational with a reviewable downgrade justification
 
 ### Finding Closure Reviews
 
@@ -210,6 +212,7 @@ are matched or excluded explicitly rather than an exhaustive list.
 | Telnet Service Detected | 10281 |
 | TFTP Service Detected | 11819 |
 | SNMP Information Exposure and Configuration Weaknesses | 10546, 10547, 10548, 10550, 34022, 41028 |
+| VNC Unencrypted Communication | 65792 |
 
 ### Patch Management Reviews
 

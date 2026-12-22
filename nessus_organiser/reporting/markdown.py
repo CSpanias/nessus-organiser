@@ -117,6 +117,10 @@ _REFERENCE_LABELS = {
         "CISA - Reducing the Risk of SNMP Abuse",
     "https://www.cisco.com/c/en/us/support/docs/ip/simple-network-management-protocol-snmp/20370-snmpsecurity-20370.html":
         "Cisco - Secure Simple Network Management Protocol",
+    "https://discover.realvnc.com/what-is-vnc-remote-access-technology":
+        "RealVNC - All you need to know about VNC remote access technology",
+    "https://vnc.com/vnc-authentication-methods":
+        "VNC - VNC Authentication Methods: Which Servers and Viewers Support Which",
 }
 _REFERENCE_COMPANIES = {
     "apache.org": "Apache",

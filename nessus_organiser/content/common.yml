@@ -332,3 +332,74 @@ findings:
     references:
       - https://www.cisa.gov/news-events/alerts/2017/06/05/reducing-risk-snmp-abuse
       - https://www.cisco.com/c/en/us/support/docs/ip/simple-network-management-protocol-snmp/20370-snmpsecurity-20370.html
+
+  vnc_unencrypted:
+    id: COMMON-008
+    title: VNC Unencrypted Communication
+    plugin_ids:
+      - "65792"
+    severity: Informational
+    severity_justification: |
+      Where the reporting platform assigns a higher default rating, an
+      Informational rating may be appropriate when no interception or
+      practical impact was demonstrated. Assess the supported security types,
+      service exposure and any verified encryption or network controls before
+      applying a downgrade.
+    commentary: |
+      Virtual Network Computing (VNC) services were identified that offered one
+      or more security types which Nessus reported as not providing full
+      encryption of remote session traffic.
+
+      {security_type_observations}
+
+      The following command can be used to validate a representative service.
+      Replace the target and port as appropriate and add the output manually:
+
+      ```bash
+      $ nmap -Pn -p5900 -sC -sV <target>
+      ```
+
+      {security_type_details}
+
+      Where these mechanisms are negotiated without additional transport
+      protection, screen contents, keyboard input and administrative activity
+      may be transmitted without encryption. An attacker positioned to
+      intercept network communications could potentially observe or capture
+      this information.
+
+      The practical impact depends on the security mechanism negotiated and
+      whether additional protections, such as encrypted tunnels or VPN
+      connections, are in place. Validate the configuration of each affected
+      service rather than assuming that all services support the same types.
+    security_types:
+      "2":
+        name: VNC Authentication (Security Type 2)
+        commentary: |
+          VNC Authentication (Security Type 2) provides password-based
+          authentication but does not encrypt subsequent session traffic.
+      "16":
+        name: Tight (Security Type 16)
+        commentary: |
+          Tight (Security Type 16) extends VNC with additional capabilities
+          and authentication options but does not inherently guarantee
+          encryption of the remote session.
+    solution: |
+      Where VNC is operationally required, protect remote administration
+      sessions through strong authentication and encryption:
+
+      - Enable security mechanisms that protect both authentication and
+        subsequent session traffic.
+      - Disable identified security types where they permit unencrypted
+        sessions and secure alternatives are available.
+      - Restrict VNC access to authorised management networks and trusted
+        administrative workstations using firewall rules or access control lists.
+      - Use encrypted tunnels, such as VPNs or SSH tunnels, where native VNC
+        encryption is unavailable or connections traverse shared or untrusted
+        networks.
+      - Consider alternative remote administration solutions that provide
+        strong authentication and encrypted communications by default where
+        the existing implementation cannot be adequately secured.
+      - Periodically review VNC configurations and access restrictions.
+    references:
+      - https://discover.realvnc.com/what-is-vnc-remote-access-technology
+      - https://vnc.com/vnc-authentication-methods

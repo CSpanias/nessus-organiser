@@ -699,6 +699,13 @@ class CliReportTests(unittest.TestCase):
         items += '<ReportItem pluginID="10281" pluginName="Telnet" severity="0" port="23" protocol="tcp"/>'
         items += '<ReportItem pluginID="11819" pluginName="TFTP" severity="0" port="69" protocol="udp"/>'
         items += '<ReportItem pluginID="41028" pluginName="SNMP" severity="2" port="161" protocol="udp"/>'
+        items += (
+            '<ReportItem pluginID="65792" pluginName="Unencrypted VNC" severity="3" '
+            'port="5900" protocol="tcp"><plugin_output>'
+            'The remote VNC server supports the following security type\n'
+            'which does not perform full data communication encryption :\n\n'
+            '2 (VNC authentication)</plugin_output></ReportItem>'
+        )
         items += '<ReportItem pluginID="76474" pluginName="SNMP reflection" severity="2" port="161" protocol="udp"/>'
         items += '<ReportItem pluginID="10969" pluginName="SNMP Cisco" severity="1" port="161" protocol="udp"/>'
         xml = (
@@ -716,7 +723,7 @@ class CliReportTests(unittest.TestCase):
                 self.assertNotIn(">Patch Management</button>", html)
                 findings = html.split('<section class="panel"><h2>Findings</h2>', 1)[1].split("</section>", 1)[0]
                 finding_cards = re.findall(r'<article class="finding".*?</article>', findings, re.S)
-                self.assertEqual(len(finding_cards), 7)
+                self.assertEqual(len(finding_cards), 8)
                 for card in finding_cards:
                     self.assertIn("<summary>Commentary</summary>", card)
                     self.assertIn("<summary>Remediation</summary>", card)
@@ -725,7 +732,7 @@ class CliReportTests(unittest.TestCase):
                     self.assertIn("<h3>References</h3>", card)
                 severity = html.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
                 cards = re.findall(r'<article class="finding".*?</article>', severity, re.S)
-                self.assertEqual(len(cards), 7)
+                self.assertEqual(len(cards), 8)
                 spec = next(card for card in cards if "Incomplete Speculative Execution Mitigations" in card)
                 self.assertIn("132101 302873", spec)
                 self.assertIn("<strong>Severity:</strong> Informational", spec)
@@ -745,6 +752,13 @@ class CliReportTests(unittest.TestCase):
                 self.assertIn("41028", snmp)
                 self.assertNotIn("76474", snmp)
                 self.assertIn("<strong>Severity:</strong> Low", snmp)
+                vnc = next(card for card in cards if "VNC Unencrypted Communication" in card)
+                self.assertIn("65792", vnc)
+                self.assertIn("<strong>Severity:</strong> Informational", vnc)
+                vnc_finding = next(card for card in finding_cards if "VNC Unencrypted Communication" in card)
+                self.assertIn("VNC Authentication (Security Type 2)", vnc_finding)
+                self.assertNotIn("Tight (Security Type 16)", vnc_finding)
+                self.assertIn("$ nmap -Pn -p5900 -sC -sV &lt;target&gt;", vnc_finding)
                 self.assertEqual(">Closure</button>" in html, scope == "internal")
                 if scope == "internal":
                     for plugin_id, expected in (
@@ -766,7 +780,7 @@ class CliReportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Common Findings Plugin IDs", result.stdout)
         for plugin_id in (
-            "132101", "302873", "63155", "35453", "84502", "10281", "11819",
+            "132101", "302873", "63155", "35453", "84502", "10281", "11819", "65792",
             "10546", "10547", "10548", "10550", "34022", "41028", "76474", "10969",
         ):
             self.assertIn(plugin_id, result.stdout)
