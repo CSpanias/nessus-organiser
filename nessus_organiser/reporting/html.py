@@ -139,8 +139,16 @@ def _render_content(
             ))
             rating = f"**Severity:** {escape_markdown_text(finding.severity)}"
             justification = _reflow_markdown(finding.severity_justification).strip()
+            section_items = [
+                f"**{escape_markdown_text(label)}:**\n\n{_reflow_markdown(text).strip()}"
+                for label, text in finding.severity_sections.items()
+                if text
+            ]
             severity_items.append("\n\n".join(
-                part for part in (heading, ids, rating, justification) if part
+                part for part in (
+                    heading, ids, rating, justification,
+                    "\n\n".join(section_items),
+                ) if part
             ))
             severity_cards.append(
                 f'<article class="finding" data-group="{escape(finding.category, quote=True)}">'
@@ -151,6 +159,15 @@ def _render_content(
                 + (markdown.render(justification)
                    + _copy_controls(justification, f"severity justification for {finding.title}")
                    if justification else "")
+                + "".join(
+                    "<div>"
+                    + markdown.render(f"**{escape(label)}:**")
+                    + markdown.render(_reflow_markdown(text).strip())
+                    + _copy_controls(_reflow_markdown(text).strip(), f"{label} severity justification for {finding.title}")
+                    + "</div>"
+                    for label, text in finding.severity_sections.items()
+                    if text
+                )
                 + "</article>"
             )
         severity_text = "\n\n".join(severity_items)

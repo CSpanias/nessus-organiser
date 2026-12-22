@@ -71,3 +71,4 @@ class Finding:
     solution: str | None = None
     alternate_id: str | None = None
     severity_justification: str | None = None
+    severity_sections: dict[str, str] = field(default_factory=dict)

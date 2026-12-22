@@ -62,11 +62,21 @@ findings:
     plugin_ids:
       - "63155"
     severity: scanner
-    severity_justification: |
-      Unquoted service paths alone do not establish exploitability. Consider a
-      downgrade only after validating effective write permissions, service
-      account privileges and service restart conditions on the affected
-      systems.
+    severity_sections:
+      Medium: |
+        While the configuration deviates from security best practice,
+        exploitation of the identified unquoted service paths was not demonstrated
+        and remains dependent on environmental factors such as directory
+        permissions and service restart capabilities.
+      Low: |
+        The finding requires prior compromise or local access, relies on multiple
+        environmental preconditions, and has not been validated as exploitable
+        on the affected hosts.
+      Closed: |
+        A review of the associated filesystem permissions determined that
+        non-administrative users do not possess write or modify access to any
+        directory within the executable path. As a result, a low-privileged user
+        cannot place or replace executables required to exploit the condition.
     commentary: |
       Affected Windows systems had services configured with unquoted executable
       paths containing whitespace. This configuration may introduce a local
@@ -114,11 +124,16 @@ findings:
     plugin_ids:
       - "35453"
     severity: scanner
-    severity_justification: |
-      Consider a Low rating where manual validation confirms that the pending
-      reboot follows recent updates and is consistent with the normal patch
-      deployment schedule. Assess the duration of the pending restart and any
-      incomplete security updates before downgrading.
+    severity_sections:
+      Medium: |
+        The age of the pending updates and the criticality of the affected
+        systems could not be determined during the assessment.
+      Low: |
+        Manual validation confirmed that the affected server had a pending reboot
+        requirement following the installation of recent Windows security updates
+        on 14 and 15 December 2026. Given the recent installation dates, the
+        observation may reflect normal patch deployment procedures rather than a
+        prolonged failure to complete security updates.
     commentary: |
       Registry entries on the affected Windows systems indicated that one or
       more updates require a restart to complete installation. Until the
@@ -162,12 +177,11 @@ findings:
       external: scanner
     severity_justification:
       internal: |
-        The platform's default Low rating can be reduced to Informational for
-        an internal assessment where the service's use and exposure justify
-        that assessment. HSTS helps protect user-initiated HTTPS sessions
-        against downgrade and interception attacks, including for browser-based
-        internal applications. Consider the service's users, exposure and
-        other controls when assessing the practical risk.
+        The absence of HSTS does not necessarily indicate a meaningful or
+        exploitable risk in an internal assessment, particularly for hosts that
+        do not serve active web applications. The control is intended to protect
+        user-initiated HTTPS sessions against downgrade and interception attacks,
+        which are primarily relevant to externally exposed services.
     commentary: |
       Affected HTTPS services did not implement the HTTP Strict Transport
       Security (HSTS) response header.
@@ -207,10 +221,10 @@ findings:
       - "10281"
     severity: Low
     severity_justification: |
-      Successful exploitation requires an attacker to have access to the
-      network path between the client and server. Consider this rating where no
-      credential interception, unauthorised access or practical exploitation
-      was demonstrated during testing.
+      Successful exploitation requires an attacker to have access to the network
+      path between the client and server. No credential interception,
+      unauthorised access, or practical exploitation was demonstrated during
+      testing.
     commentary: |
       Telnet services were identified on affected hosts. Telnet can provide
       remote command-line access to network-connected systems and devices.
@@ -252,11 +266,12 @@ findings:
     title: TFTP Service Detected
     plugin_ids:
       - "11819"
-    severity: scanner
+    severity: Low
     severity_justification: |
-      TFTP detection alone does not demonstrate unauthorised file access or
-      upload capability. Review service exposure and the results of authorised
-      validation before adjusting the severity.
+      Unauthenticated access to the TFTP service allowed the retrieval of
+      configuration files and the disclosure of infrastructure information;
+      however, no credentials, secrets, or other sensitive authentication
+      material were exposed.
     commentary: |
       Trivial File Transfer Protocol (TFTP) services were identified on affected
       hosts. TFTP is a simple UDP-based file transfer protocol commonly used
@@ -301,10 +316,11 @@ findings:
       - "41028"
     severity: Low
     severity_justification: |
-      Assess the information disclosed, community permissions and service
-      exposure when reviewing this rating. Where validation confirms that no
-      write access, configuration modification, unauthorised access or system
-      compromise was demonstrated, a Low rating may be appropriate.
+      SNMP services exposed management information and, in some cases, were
+      configured with the default community string `public`. While this
+      permitted the disclosure of host, operating system, and network
+      configuration information, no evidence of write access, configuration
+      modification, unauthorised access, or system compromise was identified.
     commentary: |
       Simple Network Management Protocol (SNMP) services were identified on
       affected hosts. SNMP is used to monitor and manage network devices and

@@ -780,7 +780,10 @@ class CliReportTests(unittest.TestCase):
                 self.assertIn("<strong>Severity:</strong> Informational", spec)
                 hsts = next(card for card in cards if "HTTP Strict Transport Security Not Configured" in card)
                 self.assertIn(f"<strong>Severity:</strong> {hsts_severity}", hsts)
-                self.assertEqual("default Low rating" in hsts, scope == "internal")
+                self.assertEqual(
+                    "primarily relevant to externally exposed services" in hsts,
+                    scope == "internal",
+                )
                 for title in ("Unquoted Windows Service Paths", "Windows Update Reboot Required"):
                     card = next(card for card in cards if title in card)
                     self.assertIn("<strong>Severity:</strong> High", card)
@@ -789,7 +792,7 @@ class CliReportTests(unittest.TestCase):
                 self.assertIn("<strong>Severity:</strong> Low", telnet)
                 tftp = next(card for card in cards if "TFTP Service Detected" in card)
                 self.assertIn("11819", tftp)
-                self.assertIn("<strong>Severity:</strong> Informational", tftp)
+                self.assertIn("<strong>Severity:</strong> Low", tftp)
                 snmp = next(card for card in cards if "SNMP Information Exposure and Configuration Weaknesses" in card)
                 self.assertIn("41028", snmp)
                 self.assertNotIn("76474", snmp)
@@ -811,7 +814,6 @@ class CliReportTests(unittest.TestCase):
                             card for card in re.findall(r'<article class="finding">.*?</article>', html, re.S)
                             if f"Nessus {plugin_id}</span>" in card
                         )
-                        self.assertIn("Use the following only where confirmed by assessment evidence", card)
                         self.assertIn(expected, " ".join(card.split()))
                         self.assertIn(f"https://www.tenable.com/plugins/nessus/{plugin_id}", card)
                 self.assertNotIn("example.test", html)

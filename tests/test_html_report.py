@@ -66,8 +66,10 @@ class HtmlReportTests(unittest.TestCase):
         pending = by_category["windows_update_reboot"]
         self.assertEqual(service.severity, "High")
         self.assertEqual(pending.severity, "Medium")
-        self.assertIn("Consider a downgrade only after", " ".join(service.severity_justification.split()))
-        self.assertIn("Consider a Low rating where manual validation confirms", " ".join(pending.severity_justification.split()))
+        self.assertIsNone(service.severity_justification)
+        self.assertIsNone(pending.severity_justification)
+        self.assertIn("While the configuration deviates", " ".join(service.severity_sections["Medium"].split()))
+        self.assertIn("14 and 15 December 2026", " ".join(pending.severity_sections["Low"].split()))
         self.assertNotIn("host.test", service.commentary + pending.commentary)
         html = render_html(
             build_report_sections(report.findings, report.title),
@@ -80,7 +82,8 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("https://docs.specterops.io/ghostpack-docs/SharpUp-mdx/checks/unquotedservicepath", html)
         self.assertIn("https://docs.microsoft.com/en-us/windows/deployment/update/waas-restart", html)
         self.assertIn("quotation marks", copy_payloads(html)["remediation"])
-        self.assertIn("severity justification for Windows Update Reboot Required", copy_payloads(html))
+        self.assertIn("Medium severity justification for Windows Update Reboot Required", copy_payloads(html))
+        self.assertIn("Low severity justification for Windows Update Reboot Required", copy_payloads(html))
 
     def test_common_report_skips_unmatched_plugins_and_rejects_invalid_scope(self) -> None:
         self.assertIsNone(analyse_common_report([plugin("999", "Unrelated")], "internal"))
@@ -143,6 +146,30 @@ class HtmlReportTests(unittest.TestCase):
         self.assertEqual(report_copy.count("### References\n\n"), 2)
         self.assertIn("## Severity\n\n", report_copy)
 
+    def test_common_severity_sections_have_separate_copy_controls(self) -> None:
+        cases = (
+            ("63155", ("Medium", "Low", "Closed")),
+            ("35453", ("Medium", "Low")),
+        )
+        for plugin_id, labels in cases:
+            with self.subTest(plugin_id=plugin_id):
+                report = analyse_common_report([plugin(plugin_id, "Common finding")], "internal")
+                self.assertIsNotNone(report)
+                finding = report.findings[0]
+                self.assertEqual(set(finding.severity_sections), set(labels))
+                html = render_html(
+                    build_report_sections(report.findings, report.title),
+                    grouped=True, show_severity=True,
+                    individual_findings=True,
+                )
+                severity = html.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
+                copies = copy_payloads(severity)
+                for label in labels:
+                    copy_label = f"{label} severity justification for {finding.title}"
+                    self.assertIn(copy_label, copies)
+                    self.assertTrue(copies[copy_label])
+                    self.assertIn(f"<strong>{label}:</strong>", severity)
+
     def test_common_finding_without_references_has_no_empty_references_heading(self) -> None:
         report = analyse_common_report([plugin("35453", "Pending reboot")], "internal")
         self.assertIsNotNone(report)
@@ -174,8 +201,8 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertIn("includeSubDomains", html)
                 self.assertIn("https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html", html)
                 if scope == "internal":
-                    self.assertIn("default Low rating", html)
-                    self.assertIn("browser-based internal applications", " ".join(html.split()))
+                    self.assertIn("primarily relevant to externally exposed services", html)
+                    self.assertIn("primarily relevant to externally exposed services", " ".join(html.split()))
                     self.assertIn(
                         "severity justification for HTTP Strict Transport Security Not Configured",
                         copy_payloads(html),
@@ -212,7 +239,7 @@ class HtmlReportTests(unittest.TestCase):
         self.assertEqual(finding.severity, "Low")
         self.assertIn("plaintext", finding.commentary)
         self.assertIn("Secure Shell (SSH)", finding.solution)
-        self.assertIn("no credential interception", " ".join(finding.severity_justification.split()))
+        self.assertIn("No credential interception", " ".join(finding.severity_justification.split()))
         self.assertEqual(len(finding.references), 5)
 
     def test_tftp_report_does_not_assume_validation(self) -> None:
@@ -221,8 +248,9 @@ class HtmlReportTests(unittest.TestCase):
         report = analyse_common_report([tftp], "internal")
         self.assertIsNotNone(report)
         finding = report.findings[0]
-        self.assertEqual(finding.severity, "Informational")
-        self.assertIn("does not demonstrate", finding.severity_justification)
+        self.assertEqual(finding.severity, "Low")
+        self.assertIn("Unauthenticated access", finding.severity_justification)
+        self.assertIn("no credentials, secrets, or other sensitive authentication material", " ".join(finding.severity_justification.split()))
         self.assertIn("should not be assumed", " ".join(finding.commentary.split()))
         self.assertIn("Restrict file uploads", finding.solution)
         self.assertEqual(finding.references, ["https://www.ibm.com/docs/en/i/7.4.0?topic=server-securing-tftp"])
@@ -581,6 +609,33 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("<h4>References</h4>", report)
         self.assertIn('href="https://www.tenable.com/plugins/nessus/10884"', report)
         self.assertIn(">Tenable - Network Time Protocol (NTP) Server Detection</a>", report)
+
+    def test_snmp_closure_copy_uses_supplied_closed_text_exactly(self) -> None:
+        cases = {
+            "76474": (
+                "This finding relates solely to the potential use of the SNMP service as "
+                "a reflection/amplification source in DDoS attacks against third-party "
+                "systems. No impact to the assessed internal environment was identified, "
+                "and no information disclosure or compromise of the affected hosts was demonstrated."
+            ),
+            "10969": (
+                "No sensitive information, credentials, configuration data, or management "
+                "access were disclosed, and the behaviour is consistent with the normal "
+                "operation of SNMP services."
+            ),
+        }
+        for plugin_id, text in cases.items():
+            with self.subTest(plugin_id=plugin_id):
+                definition = load_closure_content()["plugins"][plugin_id]
+                finding = build_finding(
+                    plugin_id, [plugin(plugin_id, "SNMP")],
+                    {"id": f"Nessus {plugin_id}", "title": definition["title"],
+                     "severity": "Review", **definition["internal"]},
+                )
+                report = render_html(build_report_sections([finding], "Closure"), closure_review=True)
+                copied = copy_payloads(report)["closure justification"]
+                self.assertEqual(copied, text)
+                self.assertNotIn("Use the following only", copied)
 
     def test_patching_grouped_layout_has_no_severity_section(self) -> None:
         content = load_patch_management_content()

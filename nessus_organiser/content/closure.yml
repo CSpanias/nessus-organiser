@@ -43,8 +43,6 @@ plugins:
     title: SNMP GETBULK Reflection Denial of Service
     internal:
       commentary: |
-        Use the following only where confirmed by assessment evidence:
-
         This finding relates solely to the potential use of the SNMP service as
         a reflection/amplification source in DDoS attacks against third-party
         systems. No impact to the assessed internal environment was identified,
@@ -58,8 +56,6 @@ plugins:
     title: SNMP Cisco Device Model Disclosure
     internal:
       commentary: |
-        Use the following only where confirmed by assessment evidence:
-
         No sensitive information, credentials, configuration data, or
         management access were disclosed, and the behaviour is consistent with
         the normal operation of SNMP services.

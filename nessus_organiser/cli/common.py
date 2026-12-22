@@ -107,10 +107,18 @@ def analyse(plugin_findings: list[PluginFinding], scope: str) -> AnalysisReport 
                 (plugin.severity for plugin in finding.affected_plugins),
                 key=SEVERITY_ORDER.index,
             )
-        justification = definition["severity_justification"]
+        justification = definition.get("severity_justification")
         finding.severity_justification = (
             justification.get(scope) if isinstance(justification, dict) else justification
         )
+        finding.severity_sections = {}
+        for label, text in definition.get("severity_sections", {}).items():
+            if isinstance(text, dict):
+                text = text.get(scope, "")
+            if text:
+                finding.severity_sections[label] = text
+        if finding.severity_sections:
+            finding.severity_justification = None
         if finding.category == "vnc_unencrypted":
             finding.commentary = _vnc_commentary(finding.affected_plugins, definition)
         if "plugin_commentary" in definition:
