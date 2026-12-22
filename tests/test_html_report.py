@@ -1,14 +1,17 @@
 import re
 import tempfile
 import unittest
+from copy import deepcopy
 from html import unescape
 from pathlib import Path
+from unittest.mock import patch
 
 from nessus_organiser.analysis.tls import analyse_tls_finding
 from nessus_organiser.cli.common import analyse as analyse_common_report
+from nessus_organiser.cli.common import split_report as split_common_report
 from nessus_organiser.cli.ssh import analyse as analyse_ssh_report
 from nessus_organiser.cli.tls import analyse as analyse_tls_report
-from nessus_organiser.content.loader import load_closure_content, load_patch_management_content, load_tls_content
+from nessus_organiser.content.loader import load_closure_content, load_common_content, load_patch_management_content, load_tls_content
 from nessus_organiser.findings.factory import build_finding, build_findings
 from nessus_organiser.models.plugin import PluginFinding
 from nessus_organiser.organising.tls import build_evidence, organise_tls
@@ -83,6 +86,22 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIsNone(analyse_common_report([plugin("999", "Unrelated")], "internal"))
         with self.assertRaisesRegex(ValueError, "Unknown assessment scope"):
             analyse_common_report([], "unknown")
+
+    def test_common_tabs_reject_unassigned_duplicate_and_unknown_categories(self) -> None:
+        report = analyse_common_report([plugin("84502", "HSTS")], "internal")
+        self.assertIsNotNone(report)
+        content = load_common_content()
+        for error, modify in (
+            ("missing from report tabs", lambda tabs: tabs["Web"].clear()),
+            ("assigned more than once", lambda tabs: tabs["Windows"].append("hsts_missing")),
+            ("Unknown common finding category", lambda tabs: tabs["Web"].append("unknown")),
+        ):
+            with self.subTest(error=error):
+                invalid = deepcopy(content)
+                modify(invalid["report_tabs"])
+                with patch("nessus_organiser.cli.common.load_common_content", return_value=invalid):
+                    with self.assertRaisesRegex(ValueError, error):
+                        split_common_report(report, 1)
 
     def test_common_finding_cards_have_separate_copies_and_associated_references(self) -> None:
         report = analyse_common_report([

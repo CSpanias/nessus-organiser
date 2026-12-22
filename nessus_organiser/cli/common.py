@@ -1,6 +1,7 @@
 """Group common Nessus findings for the combined report."""
 
 import re
+from dataclasses import replace
 
 from nessus_organiser.common.severity import SEVERITY_ORDER
 from nessus_organiser.content.loader import load_common_content
@@ -141,3 +142,39 @@ def analyse(plugin_findings: list[PluginFinding], scope: str) -> AnalysisReport 
             ("Generated Findings", str(len(findings))),
         ],
     )
+
+
+def split_report(report: AnalysisReport, parsed_plugins: int) -> list[AnalysisReport]:
+    content = load_common_content()
+    tabs = content["report_tabs"]
+    definitions = content["findings"]
+    assigned: set[str] = set()
+    reports = []
+    for label, categories in tabs.items():
+        for category in categories:
+            if category not in definitions:
+                raise ValueError(f"Unknown common finding category in report tabs: {category}")
+            if category in assigned:
+                raise ValueError(f"Common finding category assigned more than once: {category}")
+            assigned.add(category)
+        findings = [finding for finding in report.findings if finding.category in categories]
+        if findings:
+            reports.append(replace(
+                report,
+                label=label,
+                title=label,
+                findings=findings,
+                summary_title=f"{label} Analysis Summary",
+                summary_rows=[
+                    ("Parsed Plugins", f"{parsed_plugins:,}"),
+                    ("Matched Plugins", f"{sum(finding.instances for finding in findings):,}"),
+                    ("Generated Findings", str(len(findings))),
+                ],
+            ))
+    missing = set(definitions) - assigned
+    if missing:
+        raise ValueError(f"Common finding categories missing from report tabs: {', '.join(sorted(missing))}")
+    unknown = {finding.category for finding in report.findings} - assigned
+    if unknown:
+        raise ValueError(f"Reported common finding categories missing from tabs: {', '.join(sorted(unknown))}")
+    return reports

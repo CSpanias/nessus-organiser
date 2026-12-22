@@ -74,7 +74,7 @@ def run(
         progress.update(task, advance=1, description="Analysing common findings...", refresh=True)
         report = common.analyse(plugin_findings, scope)
         if report:
-            reports.append(report)
+            reports.extend(common.split_report(report, len(plugin_findings)))
         progress.update(task, advance=1, description="Analysing closure findings...", refresh=True)
         report = closure.analyse(plugin_findings, scope, csacyber, console)
         if report:

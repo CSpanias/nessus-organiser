@@ -21,6 +21,20 @@ from rich.progress import Progress
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def tab_content(html: str, label: str) -> str:
+    button = re.search(
+        r'<button type="button" role="tab" id="[^"]+" aria-controls="([^"]+)" '
+        r'aria-selected="false">' + re.escape(label) + r"</button>",
+        html,
+    )
+    if button is None:
+        raise AssertionError(f"Missing report tab: {label}")
+    panel = html.split(
+        f'<section class="report-content" role="tabpanel" id="{button.group(1)}"', 1
+    )[1]
+    return panel.split('<section class="report-content" role="tabpanel"', 1)[0].split("<footer>", 1)[0]
+
+
 def scan_xml(
     include_icmp: bool = True, include_dns: bool = True, include_ntp: bool = False
 ) -> str:
@@ -686,7 +700,7 @@ class CliReportTests(unittest.TestCase):
             self.assertIn("Parsed Plugins: 1", result.stdout)
             self.assertIn("Matched Plugins: 1", result.stdout)
 
-    def test_common_findings_appear_in_combined_tab_with_scope_severity(self) -> None:
+    def test_common_findings_appear_in_separate_tabs_with_scope_severity(self) -> None:
         items = "".join(
             f'<ReportItem pluginID="{plugin_id}" pluginName="Test" severity="{severity}" '
             'port="443" protocol="tcp">'
@@ -719,20 +733,48 @@ class CliReportTests(unittest.TestCase):
                 result = self.run_cli(directory, "all", "-S", scope, "scan.nessus")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 html = self.only_report(base, "nessus-review").read_text(encoding="utf-8")
-                self.assertIn(">Common Findings</button>", html)
+                self.assertNotIn(">Common Findings</button>", html)
                 self.assertNotIn(">Patch Management</button>", html)
-                findings = html.split('<section class="panel"><h2>Findings</h2>', 1)[1].split("</section>", 1)[0]
-                finding_cards = re.findall(r'<article class="finding".*?</article>', findings, re.S)
-                self.assertEqual(len(finding_cards), 8)
-                for card in finding_cards:
-                    self.assertIn("<summary>Commentary</summary>", card)
-                    self.assertIn("<summary>Remediation</summary>", card)
-                    self.assertIn('aria-label="Copy commentary for ', card)
-                    self.assertIn('aria-label="Copy remediation for ', card)
-                    self.assertIn("<h3>References</h3>", card)
-                severity = html.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
-                cards = re.findall(r'<article class="finding".*?</article>', severity, re.S)
-                self.assertEqual(len(cards), 8)
+                self.assertLess(html.index(">Exposed Services</button>"), html.index(">Web</button>"))
+                self.assertLess(html.index(">Web</button>"), html.index(">Windows</button>"))
+                groups = {
+                    "Exposed Services": {
+                        "Telnet Service Detected", "TFTP Service Detected",
+                        "SNMP Information Exposure and Configuration Weaknesses",
+                        "VNC Unencrypted Communication",
+                    },
+                    "Web": {"HTTP Strict Transport Security Not Configured"},
+                    "Windows": {
+                        "Incomplete Speculative Execution Mitigations",
+                        "Unquoted Windows Service Paths", "Windows Update Reboot Required",
+                    },
+                }
+                cards = []
+                finding_cards = []
+                for label, titles in groups.items():
+                    panel = tab_content(html, label)
+                    findings = panel.split('<section class="panel"><h2>Findings</h2>', 1)[1].split("</section>", 1)[0]
+                    group_cards = re.findall(r'<article class="finding".*?</article>', findings, re.S)
+                    self.assertEqual(
+                        {title for title in titles if any(f"<h3>{title}</h3>" in card for card in group_cards)},
+                        titles,
+                    )
+                    self.assertEqual(len(group_cards), len(titles))
+                    for card in group_cards:
+                        self.assertIn("<summary>Commentary</summary>", card)
+                        self.assertIn("<summary>Remediation</summary>", card)
+                        self.assertIn('aria-label="Copy commentary for ', card)
+                        self.assertIn('aria-label="Copy remediation for ', card)
+                        self.assertIn("<h3>References</h3>", card)
+                    severity = panel.split('<section class="panel"><h2>Severity</h2>', 1)[1].split("</section>", 1)[0]
+                    severity_cards = re.findall(r'<article class="finding".*?</article>', severity, re.S)
+                    self.assertEqual(len(severity_cards), len(titles))
+                    self.assertEqual(
+                        {title for title in titles if any(f"<h3>{title}</h3>" in card for card in severity_cards)},
+                        titles,
+                    )
+                    finding_cards.extend(group_cards)
+                    cards.extend(severity_cards)
                 spec = next(card for card in cards if "Incomplete Speculative Execution Mitigations" in card)
                 self.assertIn("132101 302873", spec)
                 self.assertIn("<strong>Severity:</strong> Informational", spec)
@@ -773,6 +815,23 @@ class CliReportTests(unittest.TestCase):
                         self.assertIn(expected, " ".join(card.split()))
                         self.assertIn(f"https://www.tenable.com/plugins/nessus/{plugin_id}", card)
                 self.assertNotIn("example.test", html)
+
+    def test_common_tabs_without_findings_are_omitted(self) -> None:
+        xml = (
+            '<NessusClientData_v2><Report><ReportHost name="example.test">'
+            '<ReportItem pluginID="84502" pluginName="HSTS" severity="1" port="443" protocol="tcp"/>'
+            '</ReportHost></Report></NessusClientData_v2>'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "scan.nessus").write_text(xml, encoding="utf-8")
+            result = self.run_cli(directory, "all", "-S", "external", "scan.nessus")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            html = self.only_report(base, "nessus-review").read_text(encoding="utf-8")
+            self.assertIn("HTTP Strict Transport Security Not Configured", tab_content(html, "Web"))
+            self.assertNotIn(">Exposed Services</button>", html)
+            self.assertNotIn(">Windows</button>", html)
+            self.assertNotIn(">Common Findings</button>", html)
 
     def test_global_plugin_list_includes_common_findings(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -13,7 +13,7 @@ Currently supported report types include:
 - TLS Reviews
 - Patch Management Reviews
 - SSH Reviews
-- Common Findings in combined reports
+- Common findings split across Exposed Services, Web and Windows report tabs
 - Internal finding closure reviews
 
 ## Installation
@@ -135,7 +135,8 @@ after the report) also fail explicitly. The source file is never modified.
 
 ### Common Findings
 
-- Include recognised common findings in a separate combined-report tab
+- Include recognised common findings in separate Exposed Services, Web and
+  Windows tabs in combined reports, omitting tabs without findings
 - Copy each finding's commentary and remediation separately, including its
   associated references with the remediation
 - Group speculative execution checks into one informational finding

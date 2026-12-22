@@ -1,5 +1,18 @@
 title: Common Findings
 
+report_tabs:
+  Exposed Services:
+    - tftp
+    - telnet
+    - vnc_unencrypted
+    - snmp
+  Web:
+    - hsts_missing
+  Windows:
+    - speculative_execution
+    - unquoted_service_paths
+    - windows_update_reboot
+
 findings:
   speculative_execution:
     id: COMMON-001
