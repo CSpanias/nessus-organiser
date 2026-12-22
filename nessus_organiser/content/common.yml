@@ -150,12 +150,11 @@ findings:
     severity_justification:
       internal: |
         The platform's default Low rating can be reduced to Informational for
-        an internal assessment. The absence of HSTS does not necessarily
-        indicate a meaningful or exploitable risk in an internal assessment,
-        particularly for hosts that do not serve active web applications. The
-        control is intended to protect user-initiated HTTPS sessions against
-        downgrade and interception attacks, which are primarily relevant to
-        externally exposed services.
+        an internal assessment where the service's use and exposure justify
+        that assessment. HSTS helps protect user-initiated HTTPS sessions
+        against downgrade and interception attacks, including for browser-based
+        internal applications. Consider the service's users, exposure and
+        other controls when assessing the practical risk.
     commentary: |
       Affected HTTPS services did not implement the HTTP Strict Transport
       Security (HSTS) response header.

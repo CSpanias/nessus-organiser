@@ -278,7 +278,7 @@ def _apply_evidence(
             issue = certificate_issues.get(plugin_id)
 
             if not issue:
-                continue
+                raise ValueError(f"No certificate issue definition for plugin {plugin_id}")
 
             title = issue["title"]
 

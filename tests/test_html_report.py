@@ -6,6 +6,7 @@ from pathlib import Path
 
 from nessus_organiser.analysis.tls import analyse_tls_finding
 from nessus_organiser.cli.common import analyse as analyse_common_report
+from nessus_organiser.cli.ssh import analyse as analyse_ssh_report
 from nessus_organiser.cli.tls import analyse as analyse_tls_report
 from nessus_organiser.content.loader import load_closure_content, load_patch_management_content, load_tls_content
 from nessus_organiser.findings.factory import build_finding, build_findings
@@ -103,10 +104,33 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertIn("https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html", html)
                 if scope == "internal":
                     self.assertIn("default Low rating", html)
+                    self.assertIn("browser-based internal applications", " ".join(html.split()))
                     self.assertIn(
                         "severity justification for HTTP Strict Transport Security Not Configured",
                         copy_payloads(html),
                     )
+
+    def test_ssh_scope_neutral_introduction_and_protocol_title(self) -> None:
+        for scope in ("internal", "external"):
+            with self.subTest(scope=scope):
+                report = analyse_ssh_report([
+                    plugin("153953", "Weak key exchange"),
+                    plugin("10882", "SSH version 1"),
+                ], scope)
+                self.assertIsNotNone(report)
+                self.assertNotIn("affected systems support modern", report.introduction)
+                by_category = {finding.category: finding for finding in report.findings}
+                key_exchange = by_category["weak_key_exchange_algorithms"]
+                self.assertNotIn("MAC", key_exchange.commentary + key_exchange.solution)
+                self.assertEqual(key_exchange.severity, "Informational")
+                protocol = by_category["ssh_protocol_v1"]
+                self.assertEqual(protocol.title, "Obsolete SSH Protocol Version 1 Supported")
+                self.assertEqual(protocol.severity, "Informational")
+                html = render_html(
+                    build_report_sections(report.findings, report.title),
+                    grouped=True, show_severity=True,
+                )
+                self.assertIn(protocol.title, html)
 
     def test_telnet_report_rates_low_and_contains_guidance(self) -> None:
         telnet = plugin("10281", "Telnet")
@@ -642,6 +666,48 @@ class HtmlReportTests(unittest.TestCase):
             text,
             r"^### Invalid TLS Certificate Configuration\n\n#### ",
         )
+
+    def test_certificate_plugins_render_their_commentary_in_both_scopes(self) -> None:
+        content = load_tls_content()
+        for plugin_id in ("51192", "15901", "57582", "45410", "45411", "56284"):
+            for scope in ("internal", "external"):
+                with self.subTest(plugin_id=plugin_id, scope=scope):
+                    report = analyse_tls_report([plugin(plugin_id, "Certificate")], scope)
+                    self.assertIsNotNone(report)
+                    html = render_html(
+                        build_report_sections(report.findings, report.title),
+                        grouped=True, show_severity=True,
+                    )
+                    issue = content["certificate_issues"][plugin_id]
+                    self.assertIn(issue["title"], html)
+                    self.assertIn(
+                        " ".join(issue["commentary"].split("\n\n")[0].split()),
+                        " ".join(html.split()),
+                    )
+                    if plugin_id == "57582":
+                        self.assertIn("Unless the certificate is explicitly trusted", " ".join(html.split()))
+                        self.assertIn("explicitly trusted by clients", " ".join(html.split()))
+                        self.assertNotIn("In external environments", html)
+                        self.assertNotIn("In internal environments", html)
+
+    def test_duplicate_certificate_hostname_mismatch_is_rendered_once(self) -> None:
+        report = analyse_tls_report([
+            plugin("45410", "Hostname mismatch"),
+            plugin("45411", "Hostname mismatch"),
+        ], "internal")
+        self.assertIsNotNone(report)
+        self.assertEqual(report.findings[0].commentary.count("#### Certificate Hostname Mismatch"), 1)
+
+    def test_missing_certificate_definition_raises_error(self) -> None:
+        content = load_tls_content()
+        findings = build_findings(
+            organise_tls([plugin("57582", "Self-signed certificate")]),
+            content,
+            build_evidence,
+        )
+        del content["certificate_issues"]["57582"]
+        with self.assertRaisesRegex(ValueError, "No certificate issue definition for plugin 57582"):
+            analyse_tls_finding(findings[0], "internal", content)
 
     def test_requested_tls_plugins_have_scope_specific_ratings(self) -> None:
         groups = {

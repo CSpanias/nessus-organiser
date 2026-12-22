@@ -1,10 +1,11 @@
 title: Secure Shell (SSH) Weaknesses
 
 introduction: |
-  The following findings relate to SSH cryptographic hardening controls.
-  While the affected systems support modern and secure cryptographic
-  algorithms, several legacy algorithms remain enabled for backwards
-  compatibility.
+  The following findings relate to weaknesses in the cryptographic
+  configuration of Secure Shell (SSH) services, including support for
+  deprecated protocols and algorithms. These configurations may weaken the
+  confidentiality, integrity or authentication assurances provided by SSH
+  under certain conditions.
 
 remediation_introduction: |
   To align SSH services with current cryptographic best practices, the
@@ -118,37 +119,28 @@ weak_key_exchange_algorithms:
 
   severity_justification:
     internal: |
-      Although legacy cryptographic algorithms remained enabled, stronger
-      alternatives were also supported and would typically be negotiated by
-      modern SSH clients. No viable attack path was identified during the
-      assessment, and exploitation would generally require specific
-      environmental conditions, a privileged network position, or the use of
-      legacy client software.
+      The practical impact depends on the negotiated key exchange algorithms,
+      client compatibility and the conditions required for an attack. Consider
+      available stronger options and any demonstrated impact when assessing
+      severity.
 
   commentary: |
-    The SSH service was configured to offer legacy key exchange and
-    message-authentication algorithms, including SHA-1-based Diffie-Hellman
-    groups and MACs. The available Diffie-Hellman groups included:
+    The SSH service offered legacy key exchange algorithms. Depending on the
+    configuration, these may include SHA-1-based Diffie-Hellman groups or
+    groups with small moduli.
 
-    - Diffie-Hellman groups relying on SHA-1 (e.g. `diffie-hellman-group1-sha1`,
-      `diffie-hellman-group14-sha1`, and `diffie-hellman-group-exchange-sha1`)
+    If a weaker key exchange algorithm is negotiated, it can reduce the
+    security of the session. The practical impact depends on the algorithms,
+    client compatibility and other conditions affecting the connection.
 
-    SHA-1 is deprecated for these uses, and some legacy Diffie-Hellman groups
-    use small moduli or are associated with attacks such as Logjam. If a
-    weaker algorithm is negotiated, it can reduce the confidentiality or
-    integrity margin of the session. Exploitation depends on the negotiated
-    algorithms and specific conditions, including client compatibility and
-    an attacker's ability to influence or observe the connection.
-
-    Stronger algorithms are also supported by the service, but leaving the
-    legacy options enabled allows older or misconfigured clients to negotiate
-    them and unnecessarily expands the cryptographic attack surface.
+    Retaining legacy options allows compatible clients to negotiate them and
+    unnecessarily expands the cryptographic attack surface.
 
   solution: |
-    Restrict SSH key exchange and message authentication to modern,
-    vendor-supported algorithms. In particular:
+    Restrict SSH key exchange to modern, vendor-supported algorithms. In
+    particular:
 
-    - Disable SHA-1-based key exchange and MAC algorithms.
+    - Disable SHA-1-based key exchange algorithms.
     - Remove weak or undersized Diffie-Hellman groups, including groups using
       1024-bit moduli.
     - Prefer modern key exchange options supported by current clients and
@@ -259,7 +251,7 @@ ssh_protocol_v1:
 
   id: SSH-006
 
-  title: Protocol Version 1 Session Key Retrieval
+  title: Obsolete SSH Protocol Version 1 Supported
 
   severity:
 
@@ -268,8 +260,9 @@ ssh_protocol_v1:
 
   severity_justification:
     internal: |
-      Although SSHv1 is supported, no evidence of its active use was
-      identified and modern clients default to SSHv2.
+      The practical impact depends on whether SSHv1 is used, the clients
+      involved and the conditions required for an attack. Modern clients
+      generally default to SSHv2.
 
   commentary: |
     The remote service supports SSH protocol version 1 (SSHv1), which is

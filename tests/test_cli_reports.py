@@ -929,11 +929,10 @@ class CliReportTests(unittest.TestCase):
                 "required client compatibility and secure modern configurations.",
                 severity,
             )
-            self.assertEqual(
-                severity.count(
-                    "Although legacy cryptographic algorithms remained enabled"
-                ),
-                6,
+            self.assertIn(
+                "The practical impact depends on the negotiated key exchange "
+                "algorithms",
+                " ".join(severity.split()),
             )
             self.assertIn(
                 "The issue primarily represents a cryptographic hardening "
@@ -941,9 +940,8 @@ class CliReportTests(unittest.TestCase):
                 severity,
             )
             self.assertIn(
-                "Although SSHv1 is supported, no evidence of its active use was "
-                "identified and modern clients default to SSHv2.",
-                severity,
+                "The practical impact depends on whether SSHv1 is used",
+                " ".join(severity.split()),
             )
 
 

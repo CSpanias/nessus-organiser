@@ -182,7 +182,7 @@ are matched or excluded explicitly rather than an exhaustive list.
 | 153953 | Weak Key Exchange Algorithms Enabled |
 | 70658 | CBC Mode Ciphers Enabled |
 | 90317 | Weak Algorithms Supported |
-| 10882 | Protocol Version 1 Session Key Retrieval |
+| 10882 | Obsolete SSH Protocol Version 1 Supported |
 
 ### TLS Reviews
 

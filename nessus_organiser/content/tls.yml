@@ -38,29 +38,14 @@ deprecated_ssl_support:
 
   commentary: |
     The service supported one or more legacy SSL protocols which contain
-    well-established cryptographic weaknesses and are no longer considered
-    secure. These protocols lack many of the security protections present in 
-    modern versions of TLS and have been superseded by more robust encryption 
-    standards.
-            
-    The continued availability of deprecated SSL protocols exposes the service
-    to a number of well-established cryptographic weaknesses and protocol-level
-    attacks. These protocols no longer meet modern security standards and
-    provide fewer protections than contemporary TLS implementations.
+    established weaknesses and lack protections found in modern versions of
+    TLS. Connections that negotiate these protocols may be exposed to
+    protocol-level attacks and reduced confidentiality or integrity.
 
-    Although modern clients typically negotiate newer TLS versions where 
-    available, support for legacy protocols increases the risk of protocol 
-    downgrade attacks. An attacker in an adversary-in-the-middle (AiTM) 
-    position may be able to influence protocol negotiation and force the use of 
-    weaker encryption mechanisms, reducing the overall effectiveness of 
-    transport layer security controls.
-
-    Successful exploitation generally requires the ability to intercept and 
-    manipulate network traffic, and in some cases the presence of additional 
-    environmental conditions. Nevertheless, retaining support for legacy SSL 
-    protocols unnecessarily expands the attack surface, weakens the overall 
-    cryptographic posture of the service, and maintains exposure to protocol 
-    versions that are no longer required in modern environments.
+    The practical risk depends on the protocols and clients in use, the
+    ability to intercept or manipulate traffic, and any additional conditions
+    required by a particular attack. Retaining legacy SSL support also expands
+    the service's attack surface where it is no longer operationally required.
 
   solution: |
     Disable support for deprecated SSL protocols on all affected services and 
@@ -108,12 +93,10 @@ deprecated_tls_support:
     introduced in later releases, such as improved cipher suite support and
     stronger protections against cryptographic attacks.
 
-    Although modern clients will typically negotiate newer TLS versions where
-    available, the continued support for deprecated TLS protocol versions
-    introduces the risk of protocol downgrade attacks. An attacker in a
-    privileged network position may be able to force connections to use weaker
-    encryption standards, reducing the overall effectiveness of transport layer
-    security protections.
+    Connections that negotiate deprecated versions may have weaker protections.
+    Downgrade risks depend on the protocol versions, client and server
+    behaviour, and any applicable downgrade protections; an attacker cannot
+    necessarily force a weaker version simply because it is enabled.
 
     Continued support for legacy TLS protocol versions unnecessarily expands the
     attack surface and weakens the overall security posture of the service.
@@ -166,12 +149,10 @@ weak_cipher_suites:
     impact depends on the specific cipher suites enabled and the manner in which
     they are used by affected services.
 
-    Although modern clients generally prioritise stronger cipher suites during
-    TLS negotiation, the continued availability of weaker alternatives
-    introduces the potential for downgrade or negotiation-based attacks. An
-    attacker in an adversary-in-the-middle (AiTM) position may be able to
-    influence the handshake process and force the use of weaker cryptographic
-    options under certain conditions.
+    Weak suites may be selected by clients that support or prefer them.
+    Negotiation or downgrade attacks depend on the protocol, client and server
+    behaviour, and applicable protections; an adversary-in-the-middle (AiTM)
+    cannot necessarily select a weaker suite simply because it is offered.
 
     Successful exploitation typically requires additional preconditions,
     including the ability to intercept network traffic and influence protocol
@@ -410,14 +391,15 @@ invalid_certificate_configuration:
   commentary: null
 
   solution: |
-    Replace the affected certificate with a valid TLS certificate that:
+    Review and correct the affected certificate configuration. Where
+    replacement is required, use a valid TLS certificate that:
 
     - Is issued by a trusted Certificate Authority (CA) or approved internal
-      PKI.
+      PKI, or is explicitly trusted by clients where appropriate.
     - Is within its validity period and renewed before expiration.
     - Includes correct hostname information within the Subject Alternative Name
       (SAN) extension.
-    - Presents a complete and valid certificate chain, including all required
+    - Presents a complete and valid certificate chain, including any required
       intermediate certificates.
     - Uses modern cryptographic algorithms and key lengths.
 
@@ -479,20 +461,19 @@ certificate_issues:
     title: Self-Signed Certificate
 
     commentary: |
-      The service presented a self-signed TLS certificate that was not issued
-      by a trusted Certificate Authority (CA). As a result, clients could not
-      establish a trusted chain of trust when connecting to the service and may
-      receive warnings indicating that the certificate issuer is not trusted.
+      The service presented a self-signed TLS certificate. Unless the
+      certificate is explicitly trusted by the connecting client, its
+      authenticity cannot be established through a trusted certificate chain.
 
-      In external environments, this weakens the trust model of TLS by removing
-      independent verification of the server's identity. In internal
-      environments, users and systems may become accustomed to bypassing
-      certificate warnings, reducing the effectiveness of certificate
-      validation as a security control.
+      This may result in certificate validation warnings or connection
+      failures. Where users or applications bypass these warnings, an attacker
+      positioned to intercept communications could potentially impersonate the
+      service using another untrusted certificate.
 
-      An attacker in an adversary-in-the-middle (AiTM) position could
-      potentially abuse this condition by presenting a similarly untrusted
-      certificate, increasing the risk of service impersonation.
+      Self-signed certificates are not inherently insecure where appropriate
+      trust relationships are established and maintained. However, deployment
+      without suitable certificate validation controls can weaken the
+      authentication assurances provided by TLS.
 
   "15901":
 
