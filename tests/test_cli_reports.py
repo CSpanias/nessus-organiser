@@ -741,9 +741,9 @@ class CliReportTests(unittest.TestCase):
                 self.assertLess(html.index(">Web</button>"), html.index(">Windows</button>"))
                 groups = {
                     "Exposed Services": {
-                        "Telnet Service Detected", "TFTP Service Detected",
+                        "Exposed Telnet Service", "TFTP Service Detected",
                         "SNMP Information Exposure and Configuration Weaknesses",
-                        "VNC Unencrypted Communication",
+                        "VNC Services Supporting Unencrypted Sessions",
                     },
                     "Web": {"HTTP Strict Transport Security Not Configured"},
                     "Windows": {
@@ -789,7 +789,7 @@ class CliReportTests(unittest.TestCase):
                 for title in ("Unquoted Windows Service Paths", "Windows Update Reboot Required"):
                     card = next(card for card in cards if title in card)
                     self.assertIn("<strong>Severity:</strong> High", card)
-                telnet = next(card for card in cards if "Telnet Service Detected" in card)
+                telnet = next(card for card in cards if "Exposed Telnet Service" in card)
                 self.assertIn("10281", telnet)
                 self.assertIn("<strong>Severity:</strong> Low", telnet)
                 tftp = next(card for card in cards if "TFTP Service Detected" in card)
@@ -799,10 +799,10 @@ class CliReportTests(unittest.TestCase):
                 self.assertIn("41028", snmp)
                 self.assertNotIn("76474", snmp)
                 self.assertIn("<strong>Severity:</strong> Low", snmp)
-                vnc = next(card for card in cards if "VNC Unencrypted Communication" in card)
+                vnc = next(card for card in cards if "VNC Services Supporting Unencrypted Sessions" in card)
                 self.assertIn("65792", vnc)
                 self.assertIn("<strong>Severity:</strong> Informational", vnc)
-                vnc_finding = next(card for card in finding_cards if "VNC Unencrypted Communication" in card)
+                vnc_finding = next(card for card in finding_cards if "VNC Services Supporting Unencrypted Sessions" in card)
                 self.assertIn("VNC Authentication (Security Type 2)", vnc_finding)
                 self.assertNotIn("Tight (Security Type 16)", vnc_finding)
                 self.assertIn("$ nmap -Pn -p5900 -sC -sV &lt;target&gt;", vnc_finding)

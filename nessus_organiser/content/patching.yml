@@ -39,7 +39,7 @@ unsupported_software:
   commentary: |
     The assessment identified software components that had reached
     end-of-life (EOL), end-of-support (EOS), or were otherwise no longer
-    supported by the vendor. As a result, affected systems may no longer
+    supported by the vendor. As a result, {affected_systems} may no longer
     receive security updates, bug fixes, or technical support.
 
     Unsupported software presents an increased security risk because newly
@@ -80,7 +80,7 @@ missing_security_patches:
 
   commentary: |
     The assessment identified software components that were missing one or
-    more vendor-provided security updates. As a result, affected systems
+    more vendor-provided security updates. As a result, {affected_systems}
     remained vulnerable to known security issues for which corrective
     updates were already available.
 
@@ -92,12 +92,12 @@ missing_security_patches:
 
     The overall risk associated with unpatched software depends on the
     nature and severity of the underlying vulnerabilities, the exposure of
-    affected systems, and the availability of exploit techniques.
+    {affected_systems}, and the availability of exploit techniques.
     Nevertheless, missing security updates increase the attack surface of
     the environment and weaken its overall security posture.
 
   solution: |
-    Apply the vendor-recommended security updates to all affected systems
+    Apply the vendor-recommended security updates to {affected_systems}
     and software components. Additionally:
 
     - Implement a formal patch management process covering operating

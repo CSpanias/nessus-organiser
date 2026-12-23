@@ -5,9 +5,81 @@ Build consultant-facing Finding objects from
 organised Nessus findings.
 """
 
+from typing import overload
+
 from nessus_organiser.models.finding import Finding
 from nessus_organiser.models.plugin import PluginFinding
 from nessus_organiser.common.counting import count_hosts, count_services
+
+
+@overload
+def render_finding_counts(
+    text: None,
+    hosts: int,
+    services: int,
+) -> None: ...
+
+
+@overload
+def render_finding_counts(
+    text: str,
+    hosts: int,
+    services: int,
+) -> str: ...
+
+
+def render_finding_counts(
+    text: str | None,
+    hosts: int,
+    services: int,
+) -> str | None:
+    """Render count-sensitive phrases using the finding's affected hosts and services."""
+
+    if text is None:
+        return None
+
+    singular = hosts == 1
+    replacements = {
+        "{identified_hosts}": (
+            "One host was identified"
+            if singular else "Multiple hosts were identified"
+        ),
+        "{identified_windows_hosts}": (
+            "One Windows host was identified"
+            if singular else "Multiple Windows hosts were identified"
+        ),
+        "{identified_windows_systems}": (
+            "One Windows system was identified"
+            if singular else "Multiple Windows systems were identified"
+        ),
+        "{identified_web_services}": (
+            "One web-related service was identified"
+            if services == 1 else "Multiple web-related services were identified"
+        ),
+        "{restart_target_clause}": (
+            "the affected system is restarted"
+            if singular else "the affected systems are restarted"
+        ),
+        "{affected_hosts}": "affected host" if singular else "affected hosts",
+        "{affected_systems}": (
+            "the affected system" if singular else "the affected systems"
+        ),
+        "{affected_hosts_were}": (
+            "The affected host was"
+            if singular else "The affected hosts were"
+        ),
+        "{host_sentence}": (
+            "A host was identified running a Telnet service, which provides "
+            "remote command-line access to network-connected systems and devices."
+            if singular else
+            "Multiple hosts were identified running Telnet services, which "
+            "provide remote command-line access to network-connected systems "
+            "and devices."
+        ),
+    }
+    for placeholder, value in replacements.items():
+        text = text.replace(placeholder, value)
+    return text
 
 
 def build_finding(
@@ -44,6 +116,8 @@ def build_finding(
     if evidence_builder:
         evidence = evidence_builder(findings)
 
+    host_count = count_hosts(findings)
+    service_count = count_services(findings)
     return Finding(
         id=definition["id"],
         title=definition["title"],
@@ -51,12 +125,16 @@ def build_finding(
         severity=definition["severity"],
         cvss_score=None,
         instances=len(findings),
-        hosts=count_hosts(findings),
-        services=count_services(findings),
+        hosts=host_count,
+        services=service_count,
         evidence=evidence,
         references=definition.get("references", []),
-        commentary=definition.get("commentary"),
-        solution=definition.get("solution"),
+        commentary=render_finding_counts(
+            definition.get("commentary"), host_count, service_count
+        ),
+        solution=render_finding_counts(
+            definition.get("solution"), host_count, service_count
+        ),
         affected_plugins=findings,
     )
 

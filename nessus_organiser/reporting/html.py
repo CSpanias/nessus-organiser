@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
+import re
 
 from markdown_it import MarkdownIt
 
@@ -35,6 +36,34 @@ def _copy_controls(markdown: str, label: str) -> str:
         'Copy Markdown</button> <span class="status" aria-live="polite"></span>'
         f'<textarea class="copy-text" hidden>{escape(markdown)}</textarea></div>'
     )
+
+
+def _render_scenario_variants(
+    text: str,
+    copy_label: str,
+    references: str = "",
+) -> str:
+    parts = re.split(r"(?m)^### (If .+)$\r?\n", text)
+    if len(parts) < 5 or len(parts) % 2 == 0:
+        raise ValueError("Expected multiple labelled scenario variants")
+
+    markdown = MarkdownIt("commonmark", {"html": False})
+    rendered = markdown.render(parts[0].strip()) if parts[0].strip() else ""
+    for index in range(1, len(parts), 2):
+        title = parts[index].strip()
+        body = parts[index + 1].strip()
+        copy_text = f"### {title}\n\n{body}"
+        if references:
+            copy_text = f"{copy_text}\n\n### References\n\n{references}"
+        rendered += (
+            f'<div class="scenario"><h4>{escape(title)}</h4>'
+            + _copy_controls(copy_text, f"{copy_label} ({title})")
+            + markdown.render(body)
+        )
+        if references:
+            rendered += markdown.render(f"### References\n\n{references}")
+        rendered += "</div>"
+    return rendered
 
 
 def _render_content(
@@ -190,17 +219,40 @@ def _render_content(
                     solution_body = "\n\n".join(filter(None, (
                         solution_body, f"### References\n\n{references_text}",
                     )))
-                detail = (
-                    '<details open><summary>Commentary</summary>'
-                    + _copy_controls(commentary_body, f"commentary for {finding.title}")
-                    + markdown.render(commentary_body) + "</details>"
-                )
-                if solution_body:
-                    detail += (
-                        '<details open><summary>Remediation</summary>'
-                        + _copy_controls(solution_body, f"remediation for {finding.title}")
-                        + markdown.render(solution_body) + "</details>"
+                if finding.category == "tftp":
+                    detail = (
+                        '<details open><summary>Commentary</summary>'
+                        + _render_scenario_variants(
+                            commentary_body,
+                            f"commentary for {finding.title}",
+                        )
+                        + "</details>"
                     )
+                    if solution_body:
+                        solution_content, _, references_content = solution_body.partition(
+                            "\n### References\n\n"
+                        )
+                        detail += (
+                            '<details open><summary>Remediation</summary>'
+                            + _render_scenario_variants(
+                                solution_content,
+                                f"remediation for {finding.title}",
+                                references_content,
+                            )
+                            + "</details>"
+                        )
+                else:
+                    detail = (
+                        '<details open><summary>Commentary</summary>'
+                        + _copy_controls(commentary_body, f"commentary for {finding.title}")
+                        + markdown.render(commentary_body) + "</details>"
+                    )
+                    if solution_body:
+                        detail += (
+                            '<details open><summary>Remediation</summary>'
+                            + _copy_controls(solution_body, f"remediation for {finding.title}")
+                            + markdown.render(solution_body) + "</details>"
+                        )
                 individual_cards.append(
                     f'<article class="finding" data-group="{escape(finding.category, quote=True)}">'
                     f'<h3>{escape(finding.title)}</h3>{detail}</article>'

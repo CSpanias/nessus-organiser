@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from nessus_organiser.common.severity import SEVERITY_ORDER
 from nessus_organiser.content.loader import load_common_content
-from nessus_organiser.findings.factory import build_findings
+from nessus_organiser.findings.factory import build_findings, render_finding_counts
 from nessus_organiser.models.plugin import PluginFinding
 from nessus_organiser.reporting import AnalysisReport
 from nessus_organiser.reporting.markdown import escape_markdown_text
@@ -111,12 +111,17 @@ def analyse(plugin_findings: list[PluginFinding], scope: str) -> AnalysisReport 
         finding.severity_justification = (
             justification.get(scope) if isinstance(justification, dict) else justification
         )
+        finding.severity_justification = render_finding_counts(
+            finding.severity_justification, finding.hosts, finding.services
+        )
         finding.severity_sections = {}
         for label, text in definition.get("severity_sections", {}).items():
             if isinstance(text, dict):
                 text = text.get(scope, "")
             if text:
-                finding.severity_sections[label] = text
+                finding.severity_sections[label] = render_finding_counts(
+                    text, finding.hosts, finding.services
+                )
         if finding.severity_sections:
             finding.severity_justification = None
         if finding.category == "vnc_unencrypted":

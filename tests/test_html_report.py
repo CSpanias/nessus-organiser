@@ -9,6 +9,7 @@ from unittest.mock import patch
 from nessus_organiser.analysis.tls import analyse_tls_finding
 from nessus_organiser.cli.common import analyse as analyse_common_report
 from nessus_organiser.cli.common import split_report as split_common_report
+from nessus_organiser.cli.patching import analyse as analyse_patching_report
 from nessus_organiser.cli.ssh import analyse as analyse_ssh_report
 from nessus_organiser.cli.tls import analyse as analyse_tls_report
 from nessus_organiser.content.loader import load_closure_content, load_common_content, load_patch_management_content, load_tls_content
@@ -50,7 +51,7 @@ class HtmlReportTests(unittest.TestCase):
                     self.assertEqual(finding.severity, "Informational")
                     self.assertEqual({p.plugin_id for p in finding.affected_plugins}, set(plugin_ids))
                     self.assertIn("local code execution", finding.severity_justification)
-                    self.assertIn("vary between systems", finding.commentary)
+                    self.assertIn("varied by system", " ".join(finding.commentary.split()))
                     self.assertEqual(len(finding.references), 4)
 
     def test_common_findings_preserve_scanner_severity_and_review_guidance(self) -> None:
@@ -69,7 +70,8 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIsNone(service.severity_justification)
         self.assertIsNone(pending.severity_justification)
         self.assertIn("While the configuration deviates", " ".join(service.severity_sections["Medium"].split()))
-        self.assertIn("14 and 15 December 2026", " ".join(pending.severity_sections["Low"].split()))
+        self.assertIn("**<date>**", " ".join(pending.severity_sections["Low"].split()))
+        self.assertNotIn("December 2026", pending.severity_sections["Low"])
         self.assertNotIn("host.test", service.commentary + pending.commentary)
         html = render_html(
             build_report_sections(report.findings, report.title),
@@ -84,6 +86,79 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("quotation marks", copy_payloads(html)["remediation"])
         self.assertIn("Medium severity justification for Windows Update Reboot Required", copy_payloads(html))
         self.assertIn("Low severity justification for Windows Update Reboot Required", copy_payloads(html))
+
+    def test_windows_findings_use_host_count_grammar(self) -> None:
+        cases = (
+            (
+                "132101",
+                "One Windows system was identified as lacking",
+                "Multiple Windows systems were identified as lacking",
+            ),
+            (
+                "63155",
+                "One Windows host was identified with services",
+                "Multiple Windows hosts were identified with services",
+            ),
+            (
+                "35453",
+                "One Windows system was identified as requiring",
+                "Multiple Windows systems were identified as requiring",
+            ),
+            (
+                "11819",
+                "One host was identified running Trivial File Transfer Protocol",
+                "Multiple hosts were identified running Trivial File Transfer Protocol",
+            ),
+            (
+                "10546",
+                "One host was identified running Simple Network Management",
+                "Multiple hosts were identified running Simple Network Management",
+            ),
+        )
+        for plugin_id, singular, plural in cases:
+            with self.subTest(plugin_id=plugin_id):
+                first = plugin(plugin_id, "Finding")
+                report = analyse_common_report([first], "internal")
+                self.assertIsNotNone(report)
+                finding = next(
+                    item for item in report.findings
+                    if any(plugin.plugin_id == plugin_id for plugin in item.affected_plugins)
+                )
+                self.assertEqual(finding.hosts, 1)
+                self.assertIn(singular, finding.commentary)
+
+                second = plugin(plugin_id, "Finding")
+                second.host = "other.test"
+                report = analyse_common_report([first, second], "internal")
+                self.assertIsNotNone(report)
+                finding = next(
+                    item for item in report.findings
+                    if any(plugin.plugin_id == plugin_id for plugin in item.affected_plugins)
+                )
+                self.assertEqual(finding.hosts, 2)
+                self.assertIn(plural, finding.commentary)
+
+    def test_patching_findings_use_singular_and_plural_host_grammar(self) -> None:
+        first = plugin("1234", "Missing update")
+        first.solution = "Apply security update"
+        report = analyse_patching_report([first], "internal")
+        self.assertIsNotNone(report)
+        patch_finding = report.findings[0]
+        self.assertIn(
+            "the affected system remained vulnerable",
+            " ".join(patch_finding.commentary.split()),
+        )
+
+        second = plugin("1234", "Missing update")
+        second.host = "other.test"
+        second.solution = "Apply security update"
+        report = analyse_patching_report([first, second], "internal")
+        self.assertIsNotNone(report)
+        patch_finding = report.findings[0]
+        self.assertIn(
+            "the affected systems remained vulnerable",
+            " ".join(patch_finding.commentary.split()),
+        )
 
     def test_common_report_skips_unmatched_plugins_and_rejects_invalid_scope(self) -> None:
         self.assertIsNone(analyse_common_report([plugin("999", "Unrelated")], "internal"))
@@ -199,6 +274,28 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertIn(f"<strong>Severity:</strong> {severity}", html)
                 self.assertIn("84502", html)
                 self.assertIn("includeSubDomains", html)
+                self.assertIn(
+                    "One web-related service was identified as not implementing",
+                    finding.commentary,
+                )
+                self.assertIn(
+                    "Configure the HTTP Strict Transport Security (HSTS) response header",
+                    finding.solution,
+                )
+                self.assertIn(
+                    "Multiple web-related services were identified",
+                    analyse_common_report(
+                        [
+                            hsts,
+                            PluginFinding(
+                                plugin_id="84502", plugin_name="HSTS missing",
+                                host="other.test", port=443, protocol="tcp",
+                                service="https", severity="Low", plugin_output="",
+                            ),
+                        ],
+                        scope,
+                    ).findings[0].commentary,
+                )
                 self.assertIn("https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html", html)
                 if scope == "internal":
                     self.assertIn("primarily relevant to externally exposed services", html)
@@ -236,24 +333,113 @@ class HtmlReportTests(unittest.TestCase):
         report = analyse_common_report([telnet], "internal")
         self.assertIsNotNone(report)
         finding = report.findings[0]
+        self.assertEqual(finding.title, "Exposed Telnet Service")
         self.assertEqual(finding.severity, "Low")
         self.assertIn("plaintext", finding.commentary)
         self.assertIn("Secure Shell (SSH)", finding.solution)
+        self.assertIn(
+            "A host was identified running a Telnet service, which provides "
+            "remote command-line access",
+            finding.commentary,
+        )
         self.assertIn("No credential interception", " ".join(finding.severity_justification.split()))
         self.assertEqual(len(finding.references), 5)
 
-    def test_tftp_report_does_not_assume_validation(self) -> None:
+    def test_telnet_commentary_uses_plural_for_multiple_hosts(self) -> None:
+        first = plugin("10281", "Telnet")
+        second = plugin("10281", "Telnet")
+        second.host = "other.test"
+        report = analyse_common_report([first, second], "internal")
+        self.assertIsNotNone(report)
+        finding = report.findings[0]
+        self.assertEqual(finding.hosts, 2)
+        self.assertIn(
+            "Multiple hosts were identified running Telnet services, which "
+            "provide remote command-line access",
+            finding.commentary,
+        )
+
+    def test_tftp_report_contains_both_operator_selectable_scenarios(self) -> None:
         tftp = plugin("11819", "TFTP")
         tftp.severity = "Informational"
         report = analyse_common_report([tftp], "internal")
         self.assertIsNotNone(report)
         finding = report.findings[0]
         self.assertEqual(finding.severity, "Low")
-        self.assertIn("Unauthenticated access", finding.severity_justification)
-        self.assertIn("no credentials, secrets, or other sensitive authentication material", " ".join(finding.severity_justification.split()))
-        self.assertIn("should not be assumed", " ".join(finding.commentary.split()))
+        self.assertIn("If No File Access Was Demonstrated", finding.commentary)
+        self.assertIn("If Information Disclosure Was Demonstrated", finding.commentary)
+        self.assertIn(
+            "no files could be enumerated or downloaded",
+            " ".join(finding.commentary.split()),
+        )
+        self.assertIn(
+            "successfully demonstrated against two TFTP services",
+            " ".join(finding.commentary.split()),
+        )
+        self.assertIn("**<X>** and **<Y>**", finding.commentary)
+        self.assertIn("**<Z>** infrastructure", finding.commentary)
+        self.assertIn("If No File Access Was Demonstrated", finding.solution)
+        self.assertIn("If Information Disclosure Was Demonstrated", finding.solution)
+        self.assertIn(
+            "remove unnecessary or sensitive information",
+            " ".join(finding.solution.split()),
+        )
         self.assertIn("Restrict file uploads", finding.solution)
         self.assertEqual(finding.references, ["https://www.ibm.com/docs/en/i/7.4.0?topic=server-securing-tftp"])
+        html = render_html(
+            build_report_sections(report.findings, report.title),
+            grouped=report.grouped, show_severity=report.show_severity,
+            references_in_remediation=report.references_in_remediation,
+            individual_findings=report.individual_findings,
+        )
+        copies = copy_payloads(html)
+        no_access_commentary = copies[
+            "commentary for TFTP Service Detected (If No File Access Was Demonstrated)"
+        ]
+        disclosure_commentary = copies[
+            "commentary for TFTP Service Detected (If Information Disclosure Was Demonstrated)"
+        ]
+        self.assertIn("no files could be enumerated or downloaded", no_access_commentary)
+        self.assertNotIn("successfully demonstrated", no_access_commentary)
+        self.assertIn("successfully demonstrated against two TFTP services", disclosure_commentary)
+        self.assertNotIn("no files could be enumerated or downloaded", disclosure_commentary)
+        no_access_remediation = copies[
+            "remediation for TFTP Service Detected (If No File Access Was Demonstrated)"
+        ]
+        disclosure_remediation = copies[
+            "remediation for TFTP Service Detected (If Information Disclosure Was Demonstrated)"
+        ]
+        self.assertIn("### References\n\n", no_access_remediation)
+        self.assertIn("### References\n\n", disclosure_remediation)
+        self.assertIn("remove unnecessary or", disclosure_remediation)
+        self.assertNotIn("remove unnecessary or", no_access_remediation)
+
+    def test_snmp_report_has_evidence_placeholder_and_specific_remediation(self) -> None:
+        report = analyse_common_report([plugin("41028", "SNMP")], "internal")
+        self.assertIsNotNone(report)
+        finding = report.findings[0]
+        self.assertIn("UDP port `161`", finding.commentary)
+        self.assertIn("community string `public`", finding.commentary)
+        self.assertIn("$ nmap <target> -Pn -sU -sV -sC -p161", finding.commentary)
+        self.assertIn("<Paste representative command output here>", finding.commentary)
+        self.assertIn("SNMPv1", finding.commentary)
+        self.assertIn("SNMPv3", finding.commentary)
+        self.assertIn("Restrict SNMP access to authorised management systems", finding.solution)
+        self.assertIn(
+            "https://www.cisa.gov/news-events/alerts/2017/06/05/reducing-risk-snmp-abuse",
+            finding.references,
+        )
+
+    def test_vnc_title_and_severity_text(self) -> None:
+        report = analyse_common_report([plugin("65792", "VNC")], "internal")
+        self.assertIsNotNone(report)
+        finding = report.findings[0]
+        self.assertEqual(finding.title, "VNC Services Supporting Unencrypted Sessions")
+        self.assertEqual(
+            " ".join(finding.severity_justification.split()),
+            "Testing did not demonstrate access to a desktop session, credential "
+            "disclosure, session interception, or any practical attack path.",
+        )
 
     def test_vnc_commentary_tracks_reported_security_types(self) -> None:
         cases = (
@@ -279,7 +465,12 @@ class HtmlReportTests(unittest.TestCase):
                     self.assertIsNotNone(report)
                     finding = report.findings[0]
                     self.assertEqual(finding.severity, "Informational")
-                    self.assertIn("higher default rating", " ".join(finding.severity_justification.split()))
+                    self.assertEqual(
+                        " ".join(finding.severity_justification.split()),
+                        "Testing did not demonstrate access to a desktop session, "
+                        "credential disclosure, session interception, or any "
+                        "practical attack path.",
+                    )
                     for text in present:
                         self.assertIn(text, finding.commentary)
                     for text in absent:
@@ -312,13 +503,16 @@ class HtmlReportTests(unittest.TestCase):
         )
         copies = copy_payloads(html)
         self.assertIn("$ nmap -Pn -p5900 -sC -sV <target>",
-                      copies["commentary for VNC Unencrypted Communication"])
+                      copies["commentary for VNC Services Supporting Unencrypted Sessions"])
         self.assertIn("&lt;target&gt;", html)
-        remediation = copies["remediation for VNC Unencrypted Communication"]
+        remediation = copies["remediation for VNC Services Supporting Unencrypted Sessions"]
         self.assertIn("### References\n\n", remediation)
         self.assertIn("https://discover.realvnc.com/what-is-vnc-remote-access-technology", remediation)
         self.assertIn("https://vnc.com/vnc-authentication-methods", remediation)
-        self.assertIn("severity justification for VNC Unencrypted Communication", copies)
+        self.assertIn(
+            "severity justification for VNC Services Supporting Unencrypted Sessions",
+            copies,
+        )
 
     def test_vnc_unknown_security_type_name_is_safe_in_html(self) -> None:
         vnc = plugin("65792", "VNC")

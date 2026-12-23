@@ -210,10 +210,10 @@ an exhaustive list.
 
 | Plugin IDs | Description |
 |------------|-------------|
-| 10281 | Telnet Service Detected |
+| 10281 | Exposed Telnet Service |
 | 11819 | TFTP Service Detected |
 | 10546, 10547, 10548, 10550, 34022, 41028 | SNMP Information Exposure and Configuration Weaknesses |
-| 65792 | VNC Unencrypted Communication |
+| 65792 | VNC Services Supporting Unencrypted Sessions |
 
 ### Web
 

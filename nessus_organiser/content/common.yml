@@ -27,22 +27,30 @@ findings:
       typically requires local code execution and highly specialised conditions
       that significantly limit practical risk in most environments.
     commentary: |
-      Affected Windows systems were identified as lacking one or more
-      mitigations for speculative execution vulnerabilities. The specific
-      vulnerabilities and mitigation status vary between systems and should
-      be confirmed using the Nessus plugin output.
+      {identified_windows_systems} as lacking one or more mitigations for
+      speculative execution vulnerabilities affecting modern processors,
+      including those commonly referred to as Spectre, Meltdown,
+      Microarchitectural Data Sampling (MDS) and Branch History Injection
+      (BHI). The specific vulnerabilities and mitigation status varied by
+      system.
 
-      Speculative execution vulnerabilities arise from processor performance
-      optimisations and can, under specific conditions, allow an attacker to
-      infer sensitive information through side-channel techniques. This class
-      includes issues commonly referred to as Spectre, Meltdown,
-      Microarchitectural Data Sampling (MDS), and Branch History Injection
-      (BHI).
+      These vulnerabilities arise from processor performance optimisations
+      that, under certain conditions, may allow an attacker to infer sensitive
+      information through side-channel techniques. Successful exploitation
+      typically requires local code execution, precise control over system
+      behaviour and specific environmental conditions, making such attacks
+      technically complex.
 
-      Exploitation typically requires local code execution and precise control
-      over system behaviour. The practical risk depends on the environment
-      and is particularly relevant where untrusted workloads share hardware,
-      such as multi-tenant cloud systems or containerised platforms.
+      The practical impact depends on the affected processor, available
+      mitigations and the environment in which the system operates. These
+      vulnerabilities are particularly relevant where untrusted workloads
+      share underlying hardware, such as multi-tenant cloud environments or
+      containerised platforms, where successful exploitation could potentially
+      expose information across security boundaries.
+
+      Although exploitation generally requires conditions beyond ordinary
+      network access, incomplete mitigations may leave {affected_systems} exposed
+      to information disclosure under suitable circumstances.
     solution: |
       To maintain alignment with vendor guidance and best practices:
 
@@ -71,33 +79,76 @@ findings:
       Low: |
         The finding requires prior compromise or local access, relies on multiple
         environmental preconditions, and has not been validated as exploitable
-        on the affected hosts.
+        on the {affected_hosts}.
       Closed: |
         A review of the associated filesystem permissions determined that
         non-administrative users do not possess write or modify access to any
         directory within the executable path. As a result, a low-privileged user
         cannot place or replace executables required to exploit the condition.
     commentary: |
-      Affected Windows systems had services configured with unquoted executable
-      paths containing whitespace. This configuration may introduce a local
-      privilege escalation weakness under certain conditions.
+      {identified_windows_hosts} with services configured using unquoted
+      executable paths containing whitespace. This configuration may introduce
+      a local privilege-escalation weakness under certain conditions.
 
       When a service executable path contains spaces and is not enclosed in
       quotation marks, Windows may interpret portions of the path as separate
-      executable locations. The operating system may therefore attempt to
-      execute an unintended binary in a parent directory before resolving the
-      intended executable.
+      executable locations. Consequently, the operating system may attempt to
+      execute an unintended binary located in a parent directory, such as
+      `C:\Program.exe`, before resolving the intended executable.
 
-      Exploitation depends on local access, effective write permissions at a
-      location considered during path resolution, execution or restart of the
-      affected service, and the privileges assigned to its service account.
-      An unquoted path alone does not demonstrate that these conditions are
-      met.
+      Where an attacker has sufficient write permissions to one of these
+      locations, they may be able to place a malicious executable that could
+      subsequently run with the privileges assigned to the affected service.
 
-      Review the affected paths and effective filesystem permissions for each
-      system. Validation of a sample should not be treated as confirmation
-      that all affected systems are similarly protected. Correct the service
-      configurations to avoid relying on permissions as a compensating control.
+      Successful exploitation depends on several conditions, including:
+
+      * Local access to the affected system.
+      * Sufficient permissions to create or modify executable files at a
+        location considered during service path resolution.
+      * Execution or restart of the affected service.
+      * The privileges assigned to the affected service account.
+
+      During testing, a sample host (**<target-ip>**) was selected for manual
+      validation. The following unquoted service paths were identified:
+
+      * `C:\Program Files\Elite Dynamics\Proxy Pitchup\PHUK_SaaS_Live`
+      * `C:\Program Files\Microsoft Dynamics 365 Business Central\260\Service\Microsoft.Dynamics.Nav.Server.exe`
+      * `C:\Program Files\Elite Dynamics\Proxy Hoseasons AS\PHUK_SaaS_Live\EliteDynamics.Proxy.HoseasonsAS.Service.exe`
+
+      Further examination of the associated directory permissions identified
+      that standard users were assigned combinations of Read and Execute (`RX`)
+      and Generic Read/Execute (`GR,GE`) permissions.
+
+      The following directories were reviewed:
+
+      - `C:\Program Files`
+      - `C:\Program Files\Elite Dynamics`
+      - `C:\Program Files\Elite Dynamics\Proxy Pitchup`
+      - `C:\Program Files\Microsoft Dynamics 365 Business Central`
+      - `C:\Program Files\Elite Dynamics\Proxy Hoseasons AS`
+
+      These permissions did not grant standard users the ability to create or
+      modify executable files within the reviewed directories. Consequently,
+      no practical privilege-escalation path was identified through the sampled
+      service configurations.
+
+      Although unquoted service paths represent a departure from security best
+      practice, their exploitability depends on the effective permissions
+      applied to the relevant filesystem locations. In this instance, the
+      directory permissions reviewed provided protection against the identified
+      exploitation technique.
+
+      Nevertheless, the affected service configurations should be corrected to
+      eliminate reliance on filesystem permissions as a compensating control.
+      Changes to directory permissions, application installations or service
+      configurations could otherwise introduce conditions that make
+      exploitation possible.
+
+      **Note**: The affected service paths were initially identified through
+      automated enumeration. Manual validation was limited to the aforementioned
+      host due to time constraints. Consequently, the absence of an exploitable
+      privilege-escalation path on the sampled host should not be interpreted
+      as confirmation that every affected system is similarly protected.
     solution: |
       Ensure Windows service executable paths containing whitespace are enclosed
       in quotation marks:
@@ -131,39 +182,56 @@ findings:
       Low: |
         Manual validation confirmed that the affected server had a pending reboot
         requirement following the installation of recent Windows security updates
-        on 14 and 15 December 2026. Given the recent installation dates, the
-        observation may reflect normal patch deployment procedures rather than a
-        prolonged failure to complete security updates.
+        on **<date>**. Given the recent installation date, the observation may
+        reflect normal patch deployment procedures rather than a prolonged
+        failure to complete security updates.
     commentary: |
-      Registry entries on the affected Windows systems indicated that one or
-      more updates require a restart to complete installation. Until the
-      restart occurs, some update components or security fixes may remain
-      unapplied, potentially leaving systems exposed to vulnerabilities that
-      the updates were intended to address.
+      {identified_windows_systems} as requiring a restart to complete the
+      installation of pending updates. Until the pending restart is completed,
+      certain update components or security fixes may remain unapplied,
+      potentially leaving the affected environment exposed to vulnerabilities
+      that the updates were intended to address.
 
       Delays in completing update installations may prolong exposure to known
-      security weaknesses and reduce assurance that security patches have been
-      fully applied. Pending restarts outstanding for extended periods may also
-      indicate weaknesses in patch management and maintenance procedures.
+      security weaknesses. Where pending restarts remain outstanding for
+      extended periods, they may also indicate shortcomings in patch management
+      and maintenance procedures.
 
-      A pending restart does not by itself establish that a vulnerability is
-      exploitable. Review the update history, pending restart indicators and
-      maintenance schedule on affected systems to determine whether the
-      observation reflects normal deployment activity or a prolonged delay.
+      During testing, manual validation on a sample host (**<target-host>**)
+      confirmed the presence of Windows Update registry entries indicating a
+      pending restart:
+
+      ```powershell
+      > Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+      True
+      ```
+
+      The system had recently received security updates on **<date>**,
+      suggesting that the pending restarts may reflect normal patch deployment
+      activities rather than prolonged delays.
+
+      Although a pending restart does not constitute a directly exploitable
+      vulnerability, it indicates that update-related operations remain
+      incomplete and that certain security improvements may not take effect
+      until {restart_target_clause}.
     solution: |
-      Ensure systems are restarted promptly following Windows Update
-      installations to complete pending updates and apply security fixes:
+      Ensure that {restart_target_clause} within appropriate maintenance
+      timeframes to complete pending Windows updates and apply any outstanding
+      security fixes.
 
-      - Schedule restarts within approved maintenance windows to minimise
+      The following measures are recommended:
+
+      - Schedule system restarts within approved maintenance windows to minimise
         operational disruption.
-      - Configure Windows Update and Group Policy to manage automatic restarts
+      - Configure Windows Update and Group Policy settings to manage automatic
+        restarts
         outside business hours where operationally feasible.
-      - Monitor pending restart requirements and address them within defined
-        patch management timeframes.
-      - Verify that updates are fully applied and pending reboot indicators
-        have cleared following each restart.
-      - Periodically review update and restart policies against organisational
-        security and operational requirements.
+      - Monitor systems for pending restart requirements and ensure these are
+        addressed within defined patch management timeframes.
+      - Verify that updates have been fully applied and that pending reboot
+        indicators have cleared following each restart.
+      - Periodically review update and restart policies to ensure they remain
+        aligned with organisational security and operational requirements.
     references:
       - https://docs.microsoft.com/en-us/windows/deployment/update/waas-restart
 
@@ -183,24 +251,31 @@ findings:
         user-initiated HTTPS sessions against downgrade and interception attacks,
         which are primarily relevant to externally exposed services.
     commentary: |
-      Affected HTTPS services did not implement the HTTP Strict Transport
+      {identified_web_services} as not implementing the HTTP Strict Transport
       Security (HSTS) response header.
 
-      HSTS instructs compliant browsers to interact with a website exclusively
-      over HTTPS for a defined period. Once a browser receives a valid HSTS
-      policy over HTTPS, it records the policy and upgrades subsequent
-      connections to HTTPS.
+      HSTS is a security mechanism that instructs compliant web browsers to
+      interact with a website exclusively over HTTPS for a defined period. Once
+      a browser receives a valid HSTS policy over a secure connection, it
+      records the policy and automatically upgrades subsequent connections to
+      HTTPS, even when a user attempts to access the site using an `http://` URL.
 
-      Without HSTS, an attacker in an adversary-in-the-middle position may be
-      able to influence a browser into using an unencrypted connection before
-      it is redirected to HTTPS. HSTS does not replace TLS and, unless a domain
-      is preloaded, does not protect the first connection before a browser has
-      received a valid policy.
+      The absence of HSTS may increase the risk of protocol-downgrade and
+      Adversary-in-the-Middle (AitM) attacks, particularly during a user's
+      initial connection to the site. Without an HSTS policy, an attacker in a
+      privileged network position may be able to influence a client into
+      establishing an unencrypted HTTP connection before being redirected to
+      HTTPS.
 
-      Implementing HSTS helps protect subsequent browser connections and
-      reduces reliance on users recognising insecure connection attempts.
+      HSTS does not replace TLS and is only effective after a browser has
+      received a valid policy over HTTPS. Nevertheless, its implementation is
+      widely regarded as a security best practice for web applications and
+      services that support HTTPS, as it helps ensure that future connections
+      are established securely and reduces reliance on user behaviour when
+      certificate or protocol warnings occur.
     solution: |
-      Enforce secure HTTPS-only access across applicable web services:
+      Configure the HTTP Strict Transport Security (HSTS) response header on
+      applicable web services to enforce HTTPS-only access:
 
       - Configure the HSTS response header on HTTPS-enabled web services.
       - Set an appropriate `max-age` value for the required enforcement period.
@@ -216,7 +291,7 @@ findings:
 
   telnet:
     id: COMMON-005
-    title: Telnet Service Detected
+    title: Exposed Telnet Service
     plugin_ids:
       - "10281"
     severity: Low
@@ -226,34 +301,37 @@ findings:
       unauthorised access, or practical exploitation was demonstrated during
       testing.
     commentary: |
-      Telnet services were identified on affected hosts. Telnet can provide
-      remote command-line access to network-connected systems and devices.
+      {host_sentence}
 
-      Telnet is considered insecure because it normally transmits
-      communications, including authentication credentials and session data,
-      in plaintext. An attacker positioned to intercept network traffic may
-      therefore be able to capture sensitive information, including usernames,
-      passwords and commands.
+      Telnet is considered insecure because it transmits communications,
+      including authentication credentials and session data, in plaintext.
+      Consequently, an attacker positioned to intercept network traffic, such
+      as through packet sniffing or an Adversary-in-the-Middle (AitM) attack,
+      could capture sensitive information, including usernames, passwords and
+      commands executed during a session.
 
-      Telnet does not provide built-in encryption or cryptographic integrity
-      protection, leaving communications vulnerable to interception and
-      manipulation. These limitations make Telnet unsuitable for secure remote
-      administration, particularly across shared or untrusted networks.
+      Furthermore, Telnet lacks built-in encryption and cryptographic integrity
+      protection, leaving remote administration sessions vulnerable to
+      interception and manipulation, particularly across shared or untrusted
+      networks.
     solution: |
-      Disable Telnet where it is not operationally required. Replace it with
-      Secure Shell (SSH) for remote administration where possible.
+      Disable Telnet on the {affected_hosts} where it is not operationally
+      required. Where remote administration is necessary, replace Telnet with
+      Secure Shell (SSH), which provides encrypted communications, stronger
+      authentication mechanisms and cryptographic integrity protection.
 
       Where Telnet cannot be disabled due to operational or compatibility
-      requirements, implement compensating controls:
+      requirements, implement the following compensating controls:
 
       - Restrict access to authorised management hosts and networks using
-        firewall rules or access control lists.
-      - Prevent access from untrusted networks and isolate management traffic
-        from general user traffic.
-      - Where feasible, use an encrypted management channel, such as a VPN,
-        between authorised administrators and affected devices.
-      - Periodically review Telnet usage and configurations for unnecessary
-        exposure and opportunities to migrate to SSH.
+        firewall rules or access control lists (ACLs).
+      - Isolate management traffic from general user traffic and prevent access
+        from untrusted networks.
+      - Where feasible, use an encrypted management channel, such as a virtual
+        private network (VPN), to protect communications between authorised
+        administrators and affected devices.
+      - Periodically review Telnet usage and configurations to identify
+        unnecessary exposure and opportunities to migrate to SSH.
     references:
       - https://www.ncsc.gov.uk/collection/secure-system-administration/protect-your-administration-interfaces
       - https://www.ncsc.gov.uk/blog-post/protect-your-management-interfaces
@@ -268,39 +346,110 @@ findings:
       - "11819"
     severity: Low
     severity_justification: |
-      Unauthenticated access to the TFTP service allowed the retrieval of
-      configuration files and the disclosure of infrastructure information;
-      however, no credentials, secrets, or other sensitive authentication
-      material were exposed.
+      The impact depends on whether unauthenticated file retrieval or upload is
+      possible. Select the report scenario that matches the validation performed.
     commentary: |
-      Trivial File Transfer Protocol (TFTP) services were identified on affected
-      hosts. TFTP is a simple UDP-based file transfer protocol commonly used
-      for device provisioning, firmware distribution and network boot
-      operations.
+      Select the applicable scenario for the report and remove the other one.
 
-      TFTP does not provide built-in authentication or encryption. Accessible
-      services may allow unauthorised users to retrieve files when valid
-      filenames are known or guessed, potentially exposing configuration
-      information or other sensitive data. Uploads may also be possible where
-      the service is configured to permit them.
+      ### If No File Access Was Demonstrated
 
-      Review the exposure and permissions of each service and validate whether
-      unauthorised file retrieval or upload is possible. Results from a sample
-      should not be assumed to apply to every affected service.
+      {identified_hosts} running Trivial File Transfer Protocol
+      (TFTP) services. TFTP is a simple, User Datagram Protocol (UDP)-based file
+      transfer protocol commonly used for device provisioning, firmware
+      distribution and network boot operations.
+
+      TFTP does not provide built-in authentication or encryption mechanisms.
+      Consequently, accessible TFTP services may allow unauthorised users to
+      retrieve files if valid filenames are known or guessed, potentially
+      exposing configuration information or other sensitive data.
+
+      During the assessment, attempts to retrieve files from a sample of the
+      identified TFTP services were unsuccessful, and no files could be
+      enumerated or downloaded. File upload attempts were also rejected.
+      Therefore, no unauthorised file access, information disclosure or file
+      upload capability was demonstrated.
+
+      Although no practical impact was demonstrated, the identified services
+      should be reviewed to ensure that access is restricted to authorised
+      systems and that only files required for legitimate operations are
+      available.
+
+      ### If Information Disclosure Was Demonstrated
+
+      {identified_hosts} running Trivial File Transfer Protocol
+      (TFTP) services. TFTP is a simple, User Datagram Protocol (UDP)-based file
+      transfer protocol commonly used for device provisioning, firmware
+      distribution and network boot operations.
+
+      TFTP does not provide built-in authentication or encryption mechanisms.
+      Consequently, accessible TFTP services may allow unauthorised users to
+      retrieve files if valid filenames are known or guessed, potentially
+      exposing configuration information or other sensitive data.
+
+      During the assessment, unauthenticated file retrieval was successfully
+      demonstrated against two TFTP services. Multiple configuration and
+      provisioning files were downloaded, including configuration files such
+      as **<X>** and **<Y>**.
+
+      The retrieved files disclosed information relating to the organisation's
+      **<Z>** infrastructure, including internal hostnames, service endpoints,
+      telephony configuration details, firmware versions and device provisioning
+      settings.
+
+      Although no passwords, secrets, private keys or other authentication
+      material were identified within the retrieved files, the disclosed
+      information could assist an attacker in mapping the voice infrastructure
+      and identifying potential targets for further attacks.
+
+      **Note**: File upload attempts were unsuccessful on both affected TFTP
+      servers.
     solution: |
-      Review and secure the identified TFTP services:
+      ### If No File Access Was Demonstrated
 
-      - Disable services that are no longer required.
+      Review and secure the identified Trivial File Transfer Protocol (TFTP)
+      services to minimise unnecessary exposure and ensure they are only
+      accessible for legitimate operational purposes.
+
+      The following security measures are recommended:
+
+      - Disable TFTP services where they are no longer required.
       - Restrict access to authorised hosts and network segments using firewall
-        rules or access control lists.
-      - Review directories and permissions so only necessary files are
-        available and sensitive information cannot be retrieved by
+        rules or access control lists (ACLs).
+      - Review TFTP directories and permissions to ensure that only necessary
+        files are available and sensitive information cannot be retrieved by
         unauthorised users.
-      - Restrict file uploads and prevent unauthorised modification or creation
+      - Maintain restrictions on file uploads to prevent unauthorised creation
+        or modification of files.
+      - Where feasible, replace TFTP with secure alternatives, such as Secure
+        File Transfer Protocol (SFTP), Secure Copy Protocol (SCP) or Hypertext
+        Transfer Protocol Secure (HTTPS), which provide authentication and
+        encryption.
+      - Periodically review TFTP configurations, permitted access and available
+        files to ensure they remain aligned with operational requirements.
+
+      ### If Information Disclosure Was Demonstrated
+
+      Restrict unauthenticated access to the identified Trivial File Transfer
+      Protocol (TFTP) services and review the exposed configuration and
+      provisioning files to minimise the risk of further information
+      disclosure.
+
+      The following security measures are recommended:
+
+      - Disable TFTP services where they are no longer required.
+      - Restrict access to authorised hosts and network segments using firewall
+        rules or access control lists (ACLs).
+      - Review the files accessible through TFTP and remove unnecessary or
+        sensitive information, including credentials, secrets and internal
+        configuration details, where operationally feasible.
+      - Restrict file uploads and prevent unauthorised creation or modification
         of files.
-      - Where feasible, replace TFTP with authenticated and encrypted
-        alternatives such as SFTP, SCP or HTTPS.
-      - Periodically review configurations, permitted access and available files.
+      - Where feasible, replace TFTP with secure alternatives, such as Secure
+        File Transfer Protocol (SFTP), Secure Copy Protocol (SCP) or Hypertext
+        Transfer Protocol Secure (HTTPS), which provide authentication and
+        encryption.
+      - Periodically review TFTP configurations, permitted access and available
+        files to ensure they remain aligned with operational requirements.
     references:
       - https://www.ibm.com/docs/en/i/7.4.0?topic=server-securing-tftp
 
@@ -316,26 +465,45 @@ findings:
       - "41028"
     severity: Low
     severity_justification: |
-      SNMP services exposed management information and, in some cases, were
-      configured with the default community string `public`. While this
-      permitted the disclosure of host, operating system, and network
-      configuration information, no evidence of write access, configuration
-      modification, unauthorised access, or system compromise was identified.
+      Unauthorised read-only SNMP enumeration exposed host and network
+      configuration information. No evidence of write access, configuration
+      modification, or system compromise was identified.
     commentary: |
-      Simple Network Management Protocol (SNMP) services were identified on
-      affected hosts. SNMP is used to monitor and manage network devices and
-      systems.
+      {identified_hosts} running Simple Network Management
+      Protocol (SNMP) services over UDP port `161`, allowing management
+      information to be retrieved using the well-known community string
+      `public`. Successful enumeration disclosed device and network
+      configuration information, including hostnames, device types, network
+      interfaces, MAC addresses, interface speeds, traffic statistics, system
+      uptime and listening network services.
 
       {observations}
 
-      SNMPv1 and SNMPv2c use community strings for access control and do not
-      provide encryption or cryptographic integrity protection. The disclosed
-      information may assist an attacker in mapping infrastructure and
-      identifying devices, accounts, services or configuration details.
+      {affected_hosts_were} also identified as supporting SNMPv1, a legacy
+      protocol that relies on community strings for access control and does not
+      provide encryption or cryptographic integrity protection. Although
+      SNMPv3 support was also detected, the continued availability of SNMPv1
+      permits management information to be queried through a less secure
+      protocol.
 
-      Review the plugin output and validate the affected services to determine
-      the information exposed, supported protocol versions, community
-      permissions and any additional impact.
+      The following [Nmap](https://nmap.org/) output demonstrates the information disclosed by a
+      representative affected device:
+
+      ```bash
+      $ nmap <target> -Pn -sU -sV -sC -p161
+      <Paste representative command output here>
+      ```
+
+      The disclosed information could assist an attacker in mapping the network
+      infrastructure, identifying network-connected devices and gathering
+      details about their configuration and available services. This could
+      facilitate more targeted reconnaissance and subsequent attacks against
+      the affected infrastructure.
+
+      Furthermore, the use of the commonly known community string `public`,
+      combined with SNMPv1 support, weakens the confidentiality of device
+      management information and increases the likelihood of unauthorised
+      enumeration.
     plugin_commentary:
       "10546": Some affected services disclosed user account names.
       "10547": Some affected services disclosed running service names.
@@ -344,36 +512,38 @@ findings:
       "34022": Some affected services disclosed routing information.
       "41028": Some affected services accepted a default community string; review the plugin output to confirm its value and permissions.
     solution: |
-      Disable SNMP where it is not operationally required. Otherwise:
+      Where SNMP is not operationally required, disable the service. Otherwise,
+      implement the following security measures:
 
-      - Migrate to SNMPv3 with authentication and encryption (`authPriv`) and
+      - Migrate to SNMPv3 using authentication and encryption (`authPriv`), and
         disable SNMPv1 and SNMPv2c wherever possible.
-      - Restrict access to authorised management systems and networks using
-        firewall rules and access control lists.
+      - Restrict SNMP access to authorised management systems and
+        administrative networks using firewall rules and access control lists
+        (ACLs).
       - Replace default or commonly known community strings, such as `public`,
-        with strong, unique values where legacy versions must remain enabled.
-      - Limit access to Management Information Base data to what is needed
-        for legitimate monitoring and management.
-      - Monitor SNMP activity for unauthorised access, unusual queries and
-        potential misconfigurations.
-      - Periodically review SNMP configurations and remove unnecessary access,
-        legacy protocols and excessive information exposure.
+        with strong, unique values where legacy SNMP versions must remain
+        enabled.
+      - Limit access to Management Information Base (MIB) data to the
+        information necessary for legitimate monitoring and management
+        activities.
+      - Monitor SNMP activity to identify unauthorised access attempts, unusual
+        queries and potential misconfigurations.
+      - Periodically review SNMP configurations to ensure that unnecessary
+        access, legacy protocols and excessive information exposure are
+        addressed.
     references:
       - https://www.cisa.gov/news-events/alerts/2017/06/05/reducing-risk-snmp-abuse
       - https://www.cisco.com/c/en/us/support/docs/ip/simple-network-management-protocol-snmp/20370-snmpsecurity-20370.html
 
   vnc_unencrypted:
     id: COMMON-008
-    title: VNC Unencrypted Communication
+    title: VNC Services Supporting Unencrypted Sessions
     plugin_ids:
       - "65792"
     severity: Informational
     severity_justification: |
-      Where the reporting platform assigns a higher default rating, an
-      Informational rating may be appropriate when no interception or
-      practical impact was demonstrated. Assess the supported security types,
-      service exposure and any verified encryption or network controls before
-      applying a downgrade.
+      Testing did not demonstrate access to a desktop session, credential
+      disclosure, session interception, or any practical attack path.
     commentary: |
       Virtual Network Computing (VNC) services were identified that offered one
       or more security types which Nessus reported as not providing full
