@@ -50,6 +50,8 @@ PATCHING_PLUGIN_IDS = {
 }
 
 PATCHING_EXCLUDED_PLUGIN_IDS = {
+    "278073",  # Microsoft Windows 10 22H2 ESU Status Check
+
     # Registry / GPO / mitigation checks
     "136946",  # CVE-2017-8529 protection registry key
     "87252",   # MS KB3123040: Improperly Issued Digital Certificates Could Allow Spoofing

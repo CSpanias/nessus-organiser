@@ -1,5 +1,6 @@
 import unittest
 
+from nessus_organiser.analysis.patching import build_patch_management_statistics
 from nessus_organiser.classifiers.patching import is_patch_management
 from nessus_organiser.organising.patching import organise_patch_management
 from nessus_organiser.organising.tls import organise_tls
@@ -50,6 +51,25 @@ class PatchManagementClassifierTests(unittest.TestCase):
 
         self.assertEqual(grouped["unsupported_software"], [finding])
         self.assertEqual(grouped["missing_security_patches"], [])
+
+    def test_esu_status_check_is_excluded_without_removing_patch_indicator(self) -> None:
+        status = make_finding("n/a", plugin_id="278073")
+        status.plugin_name = "Microsoft Windows 10 22H2 ESU Status Check"
+        status.severity = "Informational"
+        status.description = "The remote operating system is receiving extended security updates."
+
+        patch = make_finding("n/a", plugin_id="2")
+        patch.description = "The remote host is missing security updates."
+
+        self.assertTrue(is_patch_management(status))
+        self.assertTrue(is_patch_management(patch))
+        result = organise_patch_management([status, patch])
+        self.assertEqual(result.grouped_findings["missing_security_patches"], [patch])
+        self.assertEqual(result.grouped_findings["unsupported_software"], [])
+        self.assertEqual(result.excluded_findings, 1)
+        summary = build_patch_management_statistics(result.grouped_findings)["summary"]
+        self.assertEqual(summary["patch_vulnerabilities"], 1)
+        self.assertEqual(summary["total_vulnerabilities"], 1)
 
     def test_sslv2_only_finding_is_reported_as_tls_not_patching(self) -> None:
         finding = make_finding(
