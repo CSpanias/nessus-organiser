@@ -624,9 +624,10 @@ class HtmlReportTests(unittest.TestCase):
             report,
             r"<td[^>]*>High</td>\s*<td[^>]*>1</td>\s*<td[^>]*>100\.0%</td>",
         )
-        self.assertIn("<strong>Note</strong>:", report)
+        self.assertIn("<strong>Note:</strong>", report)
         self.assertIn(
-            "Unique host/plugin pairs are deduplicated by host and Nessus plugin ID.",
+            "Unique host/plugin pairs count each vulnerability once per host, "
+            "regardless of the number of affected ports.",
             report,
         )
         self.assertIn("CVSSv3 base score of 7.0 or greater", report)

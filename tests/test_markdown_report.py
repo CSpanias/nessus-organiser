@@ -138,17 +138,11 @@ class MarkdownReportTests(unittest.TestCase):
         self.assertIn("| Patch Vulnerabilities | 2 | 3 |", report)
         self.assertIn("| Total Vulnerabilities | 3 | 4 |", report)
         self.assertNotIn("| Low |", report)
-        self.assertIn("**Note**:", report)
         self.assertIn(
-            "Unique host/plugin pairs are deduplicated by host and Nessus plugin ID.",
-            report,
-        )
-        self.assertIn(
-            "A finding detected on multiple ports of the same host is counted once in that column",
-            report,
-        )
-        self.assertIn(
-            "count each host, plugin ID, port and protocol combination once,",
+            "**Note:** Unique host/plugin pairs count each vulnerability once per host, "
+            "regardless of the number of affected ports. Unique service instances count "
+            "each vulnerability separately for every affected port and protocol, "
+            "excluding duplicates.",
             report,
         )
 

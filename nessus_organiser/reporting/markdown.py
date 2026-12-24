@@ -408,11 +408,10 @@ def build_report_sections(
 
         overview.append("")
         overview.append(
-            "**Note**: Unique host/plugin pairs are deduplicated by host and "
-            "Nessus plugin ID. A finding detected on multiple ports of the "
-            "same host is counted once in that column. Unique service instances "
-            "count each host, plugin ID, port and protocol combination once, "
-            "even if it appears multiple times in the scan."
+            "**Note:** Unique host/plugin pairs count each vulnerability once "
+            "per host, regardless of the number of affected ports. Unique "
+            "service instances count each vulnerability separately for every "
+            "affected port and protocol, excluding duplicates."
         )
         overview.append("")
     
