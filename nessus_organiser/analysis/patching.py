@@ -183,6 +183,8 @@ def build_patch_management_statistics(
     patch_count = len(patch_findings)
     legacy_count = len(legacy_findings)
     total_count = patch_count + legacy_count
+    patch_instance_count = len(grouped_findings["missing_security_patches"])
+    legacy_instance_count = len(grouped_findings["unsupported_software"])
 
     #-----------------------------------------------------------------------
     # ITHC Statistics
@@ -261,6 +263,11 @@ def build_patch_management_statistics(
             "patch_vulnerabilities": patch_count,
             "legacy_vulnerabilities": legacy_count,
             "total_vulnerabilities": total_count,
+            "patch_finding_instances": patch_instance_count,
+            "legacy_finding_instances": legacy_instance_count,
+            "total_finding_instances": (
+                patch_instance_count + legacy_instance_count
+            ),
         },
         "high_risk": {
             "patch_vulnerabilities": patch_cvss_7_or_higher,

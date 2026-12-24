@@ -569,6 +569,8 @@ class HtmlReportTests(unittest.TestCase):
             "summary": {
                 "legacy_vulnerabilities": 1, "patch_vulnerabilities": 1,
                 "total_vulnerabilities": 2,
+                "legacy_finding_instances": 1, "patch_finding_instances": 1,
+                "total_finding_instances": 2,
             },
             "severity_distribution": [
                 ("Critical", 1, 50.0),
@@ -623,7 +625,10 @@ class HtmlReportTests(unittest.TestCase):
             r"<td[^>]*>High</td>\s*<td[^>]*>1</td>\s*<td[^>]*>100\.0%</td>",
         )
         self.assertIn("<strong>Note</strong>:", report)
-        self.assertIn("Counts are deduplicated by host and Nessus plugin ID.", report)
+        self.assertIn(
+            "Unique host/plugin pairs are deduplicated by host and Nessus plugin ID.",
+            report,
+        )
         self.assertIn("CVSSv3 base score of 7.0 or greater", report)
         self.assertIn("https://csrc.nist.gov/pubs/sp/800/40/r4/final", report)
         self.assertIn("<table>", report)
@@ -837,7 +842,11 @@ class HtmlReportTests(unittest.TestCase):
             {"missing_security_patches": [plugin("2", "Patch")]}, content
         )
         statistics = {
-            "summary": {"legacy_vulnerabilities": 0, "patch_vulnerabilities": 1, "total_vulnerabilities": 1},
+            "summary": {
+                "legacy_vulnerabilities": 0, "patch_vulnerabilities": 1,
+                "total_vulnerabilities": 1, "legacy_finding_instances": 0,
+                "patch_finding_instances": 1, "total_finding_instances": 1,
+            },
             "high_risk": {"legacy_vulnerabilities": 0, "patch_vulnerabilities": 1},
             "top_legacy_findings": [], "top_patch_findings": [("Patch", 9.0, 1, 100)],
         }

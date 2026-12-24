@@ -59,6 +59,17 @@ class PatchManagementStatisticsTests(unittest.TestCase):
                 ("Low", 0, 0.0),
             ],
         )
+        self.assertEqual(
+            statistics["summary"],
+            {
+                "patch_vulnerabilities": 2,
+                "legacy_vulnerabilities": 2,
+                "total_vulnerabilities": 4,
+                "patch_finding_instances": 3,
+                "legacy_finding_instances": 2,
+                "total_finding_instances": 5,
+            },
+        )
 
 
 if __name__ == "__main__":

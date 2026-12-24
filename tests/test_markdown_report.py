@@ -107,6 +107,9 @@ class MarkdownReportTests(unittest.TestCase):
                 "legacy_vulnerabilities": 1,
                 "patch_vulnerabilities": 2,
                 "total_vulnerabilities": 3,
+                "legacy_finding_instances": 1,
+                "patch_finding_instances": 3,
+                "total_finding_instances": 4,
             },
             "severity_distribution": [
                 ("Critical", 1, 33.33),
@@ -125,19 +128,23 @@ class MarkdownReportTests(unittest.TestCase):
         severity_table = report.index(
             "| Severity | Count | Percentage of Total Vulnerabilities |"
         )
-        summary_table = report.index("| Metric | Value |")
+        summary_table = report.index(
+            "| Metric | Unique host/plugin pairs | Nessus finding instances |"
+        )
         self.assertLess(severity_table, summary_table)
         self.assertIn("| Critical | 1 | 33.33% |", report)
         self.assertIn("| High | 1 | 33.33% |", report)
         self.assertIn("| Medium | 1 | 33.33% |", report)
+        self.assertIn("| Patch Vulnerabilities | 2 | 3 |", report)
+        self.assertIn("| Total Vulnerabilities | 3 | 4 |", report)
         self.assertNotIn("| Low |", report)
         self.assertIn("**Note**:", report)
         self.assertIn(
-            "Counts are deduplicated by host and Nessus plugin ID.",
+            "Unique host/plugin pairs are deduplicated by host and Nessus plugin ID.",
             report,
         )
         self.assertIn(
-            "A finding detected on multiple ports of the same host is counted once;",
+            "A finding detected on multiple ports of the same host is counted once in that column",
             report,
         )
         self.assertIn(
@@ -161,6 +168,9 @@ class MarkdownReportTests(unittest.TestCase):
                 "legacy_vulnerabilities": 1,
                 "patch_vulnerabilities": 1,
                 "total_vulnerabilities": 2,
+                "legacy_finding_instances": 1,
+                "patch_finding_instances": 1,
+                "total_finding_instances": 2,
             },
             "severity_distribution": [
                 ("Critical", 0, 0),

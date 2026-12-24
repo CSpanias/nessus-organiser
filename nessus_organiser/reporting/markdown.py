@@ -383,29 +383,36 @@ def build_report_sections(
         )
         overview.append("")
 
-        overview.append("| Metric | Value |")
-        overview.append("|--------|------:|")
+        overview.append(
+            "| Metric | Unique host/plugin pairs | Nessus finding instances |"
+        )
+        overview.append("|--------|-------------------------:|------------------------:|")
 
         overview.append(
             f"| Legacy Vulnerabilities | "
-            f"{statistics['summary']['legacy_vulnerabilities']:,} |"
+            f"{statistics['summary']['legacy_vulnerabilities']:,} | "
+            f"{statistics['summary']['legacy_finding_instances']:,} |"
         )
 
         overview.append(
             f"| Patch Vulnerabilities | "
-            f"{statistics['summary']['patch_vulnerabilities']:,} |"
+            f"{statistics['summary']['patch_vulnerabilities']:,} | "
+            f"{statistics['summary']['patch_finding_instances']:,} |"
         )
 
         overview.append(
             f"| Total Vulnerabilities | "
-            f"{statistics['summary']['total_vulnerabilities']:,} |"
+            f"{statistics['summary']['total_vulnerabilities']:,} | "
+            f"{statistics['summary']['total_finding_instances']:,} |"
         )
 
         overview.append("")
         overview.append(
-            "**Note**: Counts are deduplicated by host and Nessus plugin ID. A finding "
-            "detected on multiple ports of the same host is counted once; "
-            "the same plugin on different hosts is counted separately."
+            "**Note**: Unique host/plugin pairs are deduplicated by host and "
+            "Nessus plugin ID. A finding detected on multiple ports of the "
+            "same host is counted once in that column and separately for each "
+            "port-specific Nessus finding instance; the same plugin on "
+            "different hosts is counted separately."
         )
         overview.append("")
     
