@@ -83,6 +83,13 @@ def _deduplicate_findings(
     return list(unique.values())
 
 
+def _count_service_instances(findings: list[PluginFinding]) -> int:
+    return len({
+        (finding.host, finding.plugin_id, finding.port, finding.protocol)
+        for finding in findings
+    })
+
+
 def _get_percentage(
     count: int,
     total: int,
@@ -183,8 +190,12 @@ def build_patch_management_statistics(
     patch_count = len(patch_findings)
     legacy_count = len(legacy_findings)
     total_count = patch_count + legacy_count
-    patch_instance_count = len(grouped_findings["missing_security_patches"])
-    legacy_instance_count = len(grouped_findings["unsupported_software"])
+    patch_instance_count = _count_service_instances(
+        grouped_findings["missing_security_patches"]
+    )
+    legacy_instance_count = _count_service_instances(
+        grouped_findings["unsupported_software"]
+    )
 
     #-----------------------------------------------------------------------
     # ITHC Statistics

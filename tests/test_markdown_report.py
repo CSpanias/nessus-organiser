@@ -129,7 +129,7 @@ class MarkdownReportTests(unittest.TestCase):
             "| Severity | Count | Percentage of Total Vulnerabilities |"
         )
         summary_table = report.index(
-            "| Metric | Unique host/plugin pairs | Nessus finding instances |"
+            "| Metric | Unique host/plugin pairs | Unique service instances |"
         )
         self.assertLess(severity_table, summary_table)
         self.assertIn("| Critical | 1 | 33.33% |", report)
@@ -148,7 +148,7 @@ class MarkdownReportTests(unittest.TestCase):
             report,
         )
         self.assertIn(
-            "the same plugin on different hosts is counted separately.",
+            "count each host, plugin ID, port and protocol combination once,",
             report,
         )
 

@@ -365,7 +365,7 @@ def build_report_sections(
         severity_distribution = statistics.get("severity_distribution", [])
         if any(count for _, count, _ in severity_distribution):
             overview.append(
-                "The following table summarises the CVSSv3 severity "
+                "The table below summarises the CVSSv3 severity "
                 "distribution across all identified vulnerabilities:"
             )
             overview.append("")
@@ -377,14 +377,14 @@ def build_report_sections(
 
         # Assessment Summary Table
         overview.append(
-            "The below table provides a summary of the identified "
+            "The assessment summary below shows the identified "
             "patch-management-related vulnerabilities across the assessed "
             "environment:"
         )
         overview.append("")
 
         overview.append(
-            "| Metric | Unique host/plugin pairs | Nessus finding instances |"
+            "| Metric | Unique host/plugin pairs | Unique service instances |"
         )
         overview.append("|--------|-------------------------:|------------------------:|")
 
@@ -410,9 +410,9 @@ def build_report_sections(
         overview.append(
             "**Note**: Unique host/plugin pairs are deduplicated by host and "
             "Nessus plugin ID. A finding detected on multiple ports of the "
-            "same host is counted once in that column and separately for each "
-            "port-specific Nessus finding instance; the same plugin on "
-            "different hosts is counted separately."
+            "same host is counted once in that column. Unique service instances "
+            "count each host, plugin ID, port and protocol combination once, "
+            "even if it appears multiple times in the scan."
         )
         overview.append("")
     

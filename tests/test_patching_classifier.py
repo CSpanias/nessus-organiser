@@ -70,6 +70,9 @@ class PatchManagementClassifierTests(unittest.TestCase):
         summary = build_patch_management_statistics(result.grouped_findings)["summary"]
         self.assertEqual(summary["patch_vulnerabilities"], 1)
         self.assertEqual(summary["total_vulnerabilities"], 1)
+        self.assertEqual(summary["patch_finding_instances"], 1)
+        self.assertEqual(summary["legacy_finding_instances"], 0)
+        self.assertEqual(summary["total_finding_instances"], 1)
 
     def test_sslv2_only_finding_is_reported_as_tls_not_patching(self) -> None:
         finding = make_finding(
@@ -85,6 +88,19 @@ class PatchManagementClassifierTests(unittest.TestCase):
         self.assertEqual(result.grouped_findings["missing_security_patches"], [])
         self.assertEqual(result.grouped_findings["unsupported_software"], [])
         self.assertEqual(result.excluded_findings, 1)
+
+    def test_excluded_plugins_do_not_contribute_to_instance_counts(self) -> None:
+        excluded = [
+            make_finding("Upgrade to the latest version.", plugin_id)
+            for plugin_id in ("278073", "38153", "136946", "132676")
+        ]
+        patch = make_finding("Upgrade to the latest version.", "2")
+        result = organise_patch_management(excluded + [patch])
+        summary = build_patch_management_statistics(result.grouped_findings)["summary"]
+
+        self.assertEqual(result.excluded_findings, 4)
+        self.assertEqual(summary["patch_finding_instances"], 1)
+        self.assertEqual(summary["total_finding_instances"], 1)
 
     def test_all_tls_categories_are_excluded_before_patching_classification(self) -> None:
         findings = [

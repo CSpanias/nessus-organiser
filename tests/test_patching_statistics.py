@@ -19,6 +19,31 @@ def plugin(plugin_id: str, host: str, score: float, port: int) -> PluginFinding:
 
 
 class PatchManagementStatisticsTests(unittest.TestCase):
+    def test_counts_unique_host_plugin_port_protocol_instances(self) -> None:
+        duplicate = plugin("100", "host-a", 8.0, 443)
+        duplicate.plugin_output = "Different scan output"
+        udp = plugin("100", "host-a", 8.0, 443)
+        udp.protocol = "udp"
+        statistics = build_patch_management_statistics({
+            "unsupported_software": [
+                plugin("300", "host-b", 8.0, 0),
+                plugin("300", "host-b", 8.0, 0),
+            ],
+            "missing_security_patches": [
+                plugin("100", "host-a", 8.0, 443),
+                duplicate,
+                plugin("100", "host-a", 8.0, 8443),
+                udp,
+                plugin("100", "host-b", 8.0, 443),
+                plugin("200", "host-a", 8.0, 443),
+            ],
+        })
+
+        self.assertEqual(statistics["summary"]["legacy_finding_instances"], 1)
+        self.assertEqual(statistics["summary"]["patch_finding_instances"], 5)
+        self.assertEqual(statistics["summary"]["total_finding_instances"], 6)
+        self.assertEqual(statistics["summary"]["patch_vulnerabilities"], 3)
+
     def test_builds_overall_and_category_severity_distributions(self) -> None:
         statistics = build_patch_management_statistics({
             "unsupported_software": [
